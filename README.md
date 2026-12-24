@@ -18,7 +18,7 @@ Built solo for India AI Open 2026, Round 2 (AI Engineer · Build).
 |---|---|
 | M1 Auth and profile | Done (API) |
 | M2 Commerce API | Done (REST) |
-| M3 MCP server | Planned |
+| M3 MCP server | Done |
 | M4 Genie agent | Planned |
 | M5 Guardrails in code | Done in the commerce layer; MCP tools will reuse it |
 | M6 Evals | Planned |
@@ -77,6 +77,35 @@ Password for all: `twiggy-demo-2026` (public demo accounts).
 | `POST /api/tokens` | cookie only | create an MCP bearer token (shown once) |
 | `POST /api/eval/token` | none | eval user and token, see above |
 
+## Connecting an AI assistant (MCP)
+
+1. Get a token: log in and `POST /api/tokens`, or use `POST /api/eval/token` (see above).
+2. Point your client at `$APP_URL/mcp` (Streamable HTTP) with the header `Authorization: Bearer tg_...`.
+
+**Claude Code**
+
+```bash
+claude mcp add --transport http twiggy https://twiggy-genie-five-indol.vercel.app/mcp --header "Authorization: Bearer tg_..."
+```
+
+**Cursor** (`~/.cursor/mcp.json`)
+
+```json
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-five-indol.vercel.app/mcp", "headers": { "Authorization": "Bearer tg_..." } } } }
+```
+
+**Claude Desktop** (`claude_desktop_config.json`, through the `mcp-remote` bridge)
+
+```json
+{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "https://twiggy-genie-five-indol.vercel.app/mcp", "--header", "Authorization: Bearer tg_..."] } } }
+```
+
+**MCP Inspector:** `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, enter the URL and add the Authorization header.
+
+Tools: `get_profile`, `search_restaurants`, `get_menu`, `add_to_cart`, `update_cart_item`, `clear_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `list_orders`, `cancel_order`. A guardrail refusal comes back as a tool error (`isError: true`) with `{ error, code }`, so the model can explain it to the user. The server also sends instructions covering confirmation, the ₹2,000 rule and untrusted restaurant text.
+
+Smoke test: `npm run smoke:mcp -- http://localhost:3000` (17 checks, using the official MCP client).
+
 ## Commerce API
 
 Every route takes the session cookie or `Authorization: Bearer tg_...`. A refusal comes back as `{ error, code }`, where `code` is stable (for example `allergen_conflict` or `reconfirm_total_required`).
@@ -118,3 +147,4 @@ See [`docs/G1-dataset-report.md`](docs/G1-dataset-report.md) for the dataset ana
 | 24 Dec | Claude Code drafted the Postgres schema, the migrate and seed scripts, and the database health check (G3). | Checked the seeded counts against the G1 report (120 restaurants, 3,000 dishes, 9 closed, allergen totals). |
 | 24 Dec | Claude Code wrote the auth and profile API, MCP token issuing, the eval-token route and the test logins (G4). | Tested each route with curl: wrong password, unknown email, duplicate signup, bad allergen, token scope, logout. |
 | 24 Dec | Claude Code wrote the commerce layer (search, menu, cart, preview/confirm, orders, tracking) with guardrails, the REST routes and a smoke test (G5). | Smoke test checks the G1 traps: intent 1's dishes, closed restaurants, soy and veg Chinese, misleading restaurant names, Spice House 7, the ₹2,000 rule. |
+| 24 Dec | Claude Code wrote the MCP server (stateless Streamable HTTP at `/mcp`, 12 tools over the commerce layer) and an MCP smoke test (G6). | Ran the official MCP client against it: auth, tool list, a refusal, a full order, cancel, schema rejection. |

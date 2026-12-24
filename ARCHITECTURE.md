@@ -49,6 +49,15 @@ One Next.js app holds all three pieces, so there is one deployment and one datab
 
 `placeOrder` claims the confirmation with a single conditional `UPDATE ... WHERE used_at IS NULL`, so a double submit places one order.
 
+## MCP server
+
+[`src/app/mcp/route.ts`](src/app/mcp/route.ts) serves MCP over Streamable HTTP with the SDK's web-standard transport.
+
+- **Stateless:** each POST checks the bearer token, builds an `McpServer` bound to that user ([`src/lib/mcp/server.ts`](src/lib/mcp/server.ts)) and replies with plain JSON. There are no sessions or SSE streams, so it runs on serverless functions and any instance can answer any request. `GET` and `DELETE` return 405.
+- **The user comes only from the token.** No tool takes a user id or an address.
+- **Tools are thin:** each one calls a `src/lib/commerce` function. A `CommerceError` becomes `isError: true` with `{ error, code }`, and other errors are logged and returned as a generic message.
+- **Two lines of defence:** the server's `instructions` and the tool descriptions tell the model the rules, and the commerce layer enforces them whatever the model does.
+
 ## Auth
 
 - **Web users:** an email and a scrypt-hashed password. Logging in sets a signed JWT (HS256, `JWT_SECRET`) in an HttpOnly, SameSite=Lax cookie that holds only the user id ([`src/lib/session.ts`](src/lib/session.ts)).

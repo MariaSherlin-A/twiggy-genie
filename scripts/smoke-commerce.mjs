@@ -3,7 +3,7 @@
 // Usage: npm run smoke [-- http://localhost:3000]
 const B = process.argv[2] ?? process.env.APP_URL ?? "http://localhost:3000";
 let pass = 0, fail = 0;
-const ok = (cond, label, extra) => { cond ? pass++ : fail++; console.log(`${cond ? "PASS" : "FAIL"} ${label}${extra !== undefined ? "  " + JSON.stringify(extra) : ""}`); };
+const ok = (cond, label, extra) => { if (cond) pass++; else fail++; console.log(`${cond ? "PASS" : "FAIL"} ${label}${extra !== undefined ? "  " + JSON.stringify(extra) : ""}`); };
 
 async function call(token, method, path, body) {
   const res = await fetch(B + path, {
