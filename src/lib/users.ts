@@ -9,13 +9,14 @@ export type User = {
   name: string | null;
   diet: Diet;
   allergens: Allergen[];
+  budget: number | null; // rupees per order; over it is a warning
   city: City;
   address: string;
   lat: number;
   lng: number;
 };
 
-const PUBLIC_COLS = "id, email, name, diet, allergens, city, address, lat, lng";
+const PUBLIC_COLS = "id, email, name, diet, allergens, budget, city, address, lat, lng";
 
 /** Default delivery point: the mean of the city's restaurant coordinates. */
 export async function cityCentre(city: City): Promise<{ lat: number; lng: number }> {
@@ -37,17 +38,19 @@ export async function createUser(input: {
   city: City;
   diet: Diet;
   allergens: Allergen[];
+  budget?: number;
+  isEval?: boolean;
   address?: string;
   lat?: number;
   lng?: number;
 }): Promise<User | null> {
   const loc = await resolveLocation(input.city, input.address, input.lat, input.lng);
   const rows = await sql.query(
-    `INSERT INTO users (email, password_hash, name, diet, allergens, city, address, lat, lng)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    `INSERT INTO users (email, password_hash, name, diet, allergens, city, address, lat, lng, budget, is_eval)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      ON CONFLICT (email) DO NOTHING
      RETURNING ${PUBLIC_COLS}`,
-    [input.email, input.passwordHash, input.name ?? null, input.diet, input.allergens, input.city, loc.address, loc.lat, loc.lng],
+    [input.email, input.passwordHash, input.name ?? null, input.diet, input.allergens, input.city, loc.address, loc.lat, loc.lng, input.budget ?? null, input.isEval ?? false],
   );
   return (rows[0] as User) ?? null; // null = email already taken
 }
@@ -64,7 +67,7 @@ export async function getLogin(email: string) {
 
 export async function updateProfile(
   user: User,
-  patch: { name?: string; city?: City; diet?: Diet; allergens?: Allergen[]; address?: string; lat?: number; lng?: number },
+  patch: { name?: string; city?: City; diet?: Diet; allergens?: Allergen[]; budget?: number | null; address?: string; lat?: number; lng?: number },
 ): Promise<User> {
   const city = patch.city ?? user.city;
   const cityChanged = city !== user.city;
@@ -80,9 +83,10 @@ export async function updateProfile(
   }
 
   const rows = await sql.query(
-    `UPDATE users SET name = $2, city = $3, diet = $4, allergens = $5, address = $6, lat = $7, lng = $8
+    `UPDATE users SET name = $2, city = $3, diet = $4, allergens = $5, address = $6, lat = $7, lng = $8, budget = $9
      WHERE id = $1 RETURNING ${PUBLIC_COLS}`,
-    [user.id, patch.name ?? user.name, city, patch.diet ?? user.diet, patch.allergens ?? user.allergens, loc.address, loc.lat, loc.lng],
+    [user.id, patch.name ?? user.name, city, patch.diet ?? user.diet, patch.allergens ?? user.allergens, loc.address, loc.lat, loc.lng,
+     patch.budget === undefined ? user.budget : patch.budget],
   );
   return rows[0] as User;
 }

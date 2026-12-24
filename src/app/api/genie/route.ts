@@ -8,6 +8,9 @@ import { convertToModelMessages, stepCountIs, streamText, type ToolSet, type UIM
 import { currentUser } from "@/lib/auth";
 import { genieConfigured, genieModel } from "@/lib/genie/model";
 import { geniePrompt } from "@/lib/genie/prompt";
+import { askedClarifyingLastTurn, currentPreviewId, isYes, lastUserText } from "@/lib/genie/turn";
+import { viewCart } from "@/lib/commerce/cart";
+import { refusalJSON, type CommerceErrorCode } from "@/lib/commerce/errors";
 import { jsonError } from "@/lib/http";
 import { buildMcpServer } from "@/lib/mcp/server";
 
@@ -15,31 +18,46 @@ export const maxDuration = 60;
 
 const MAX_MESSAGES = 40;
 const MAX_BODY_BYTES = 200_000;
-const MAX_STEPS = 10;
+const MAX_TOOL_CALLS = 8; // rule 6.4: per user message
+const MAX_STEPS = MAX_TOOL_CALLS + 1; // room for the final answer
+const TEMPERATURE = 0.2; // rule 6.4: low randomness
 
-const refusal = (error: string, code: string) => ({
+const refusal = (code: CommerceErrorCode, message: string) => ({
   isError: true,
-  content: [{ type: "text", text: JSON.stringify({ error, code }) }],
+  content: [{ type: "text", text: JSON.stringify(refusalJSON(code, message)) }],
 });
 
 /**
- * Code-level confirmation for the web chat: a preview and the order can't
- * happen in the same turn. After preview_order the user must reply first,
- * whatever the model (or text injected into restaurant data) decides.
+ * Rule 6.1, order steps in code: place_order only runs when
+ *  - the conversation's latest successful preview is still current (no cart
+ *    change since), and its confirmation id is the one being placed,
+ *  - the user's latest message is a plain yes ("yes / haan / confirm / ok"),
+ *  - and no preview happened in this same turn.
+ * Rule 6.4: at most MAX_TOOL_CALLS tool calls per user message.
  */
-function guardTools(tools: ToolSet): ToolSet {
+function guardTools(tools: ToolSet, gate: { previewId: string | null; userSaidYes: boolean }): ToolSet {
   let previewedThisTurn = false;
+  let calls = 0;
   return Object.fromEntries(
     Object.entries(tools).map(([name, t]) => [
       name,
       {
         ...t,
         execute: async (input: unknown, options: Parameters<NonNullable<typeof t.execute>>[1]) => {
-          if (name === "place_order" && previewedThisTurn) {
-            return refusal(
-              "Show the preview to the user and wait for their reply before placing the order.",
-              "await_user_confirmation",
-            );
+          if (++calls > MAX_TOOL_CALLS) {
+            return refusal("internal", `Tool limit of ${MAX_TOOL_CALLS} calls for this message reached. Answer the user with what you have.`);
+          }
+          if (name === "place_order") {
+            const id = String((input as { confirmation_id?: unknown })?.confirmation_id ?? "").trim().toUpperCase();
+            if (previewedThisTurn || !gate.previewId) {
+              return refusal("await_user_confirmation", "Show the preview to the user and wait for their reply before placing the order.");
+            }
+            if (!gate.userSaidYes) {
+              return refusal("await_user_confirmation", "The user's last message is not a clear yes. Ask them to confirm the preview first.");
+            }
+            if (id !== gate.previewId) {
+              return refusal("confirmation_invalid", `Use the confirmation id the user just agreed to: ${gate.previewId}.`);
+            }
           }
           const out = await t.execute!(input, options);
           if (name === "preview_order" && !(out as { isError?: boolean })?.isError) previewedThisTurn = true;
@@ -77,7 +95,11 @@ export async function POST(req: Request) {
   };
 
   try {
-    const tools = guardTools(await mcp.tools());
+    const tools = guardTools(await mcp.tools(), {
+      previewId: currentPreviewId(messages),
+      userSaidYes: isYes(lastUserText(messages)),
+    });
+    const cart = await viewCart(user); // rule 6.3: the live cart, every turn
     let usedFallback = false;
     const { model, info } = genieModel((e) => {
       usedFallback = true;
@@ -86,7 +108,8 @@ export async function POST(req: Request) {
 
     const result = streamText({
       model,
-      system: geniePrompt(user),
+      system: geniePrompt(user, { cart, askedClarifyingLastTurn: askedClarifyingLastTurn(messages) }),
+      temperature: TEMPERATURE,
       messages: await convertToModelMessages(messages, { ignoreIncompleteToolCalls: true }),
       tools,
       stopWhen: stepCountIs(MAX_STEPS),

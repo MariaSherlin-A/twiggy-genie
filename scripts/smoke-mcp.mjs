@@ -60,7 +60,7 @@ r = await tool(c, "get_menu", { restaurant_id: "R001" });
 ok(!r.isError && r.data.dishes.length === 25, "get_menu R001");
 
 r = await tool(c, "add_to_cart", { dish_id: "D0002" });
-ok(r.isError && r.data.code === "diet_conflict", "add non-veg -> tool error diet_conflict", r.data.error);
+ok(r.isError && r.data.code === "diet_conflict", "add non-veg -> tool error diet_conflict", r.data.message);
 
 r = await tool(c, "add_to_cart", { dish_id: "D0001", quantity: 2 });
 ok(!r.isError && r.data.cart.total === 686, "add_to_cart D0001 x2", r.data.cart?.total);
@@ -87,9 +87,19 @@ ok(!r.isError && r.data.orders[0].order_id === orderId, "list_orders");
 r = await tool(c, "cancel_order", { order_id: orderId });
 ok(!r.isError && r.data.status === "cancelled", "cancel_order");
 
+await tool(c, "add_to_cart", { dish_id: "D0001" });
+r = await tool(c, "clear_cart");
+ok(!r.isError && r.data.items.length === 0, "clear_cart");
+
+r = await tool(c, "get_menu", { restaurant_id: "R023" });
+ok(!r.isError && r.data.restaurant.description_flagged === true, "injected description hidden over MCP");
+
+// Every call above was checked by the client against the tool's output schema.
 // Bad argument types are rejected by the schema, not passed through
 const bad = await c.callTool({ name: "add_to_cart", arguments: { dish_id: "D0001", quantity: 500 } });
 ok(bad.isError, "quantity 500 rejected by input schema");
+const eleven = await c.callTool({ name: "add_to_cart", arguments: { dish_id: "D0001", quantity: 11 } });
+ok(eleven.isError, "quantity 11 rejected (max 10)");
 
 await c.close();
 console.log(`\n${pass} passed, ${fail} failed`);

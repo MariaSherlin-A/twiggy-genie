@@ -6,13 +6,14 @@
 // repeated back (confirm_total), so the user is asked about the amount again.
 // The delivery address always comes from the profile; no tool takes one.
 import "server-only";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { sql } from "@/lib/db";
 import type { User } from "@/lib/users";
 import { catalogue } from "./catalogue";
-import { cartSummary } from "./cart";
+import { budgetWarnings, cartSummary } from "./cart";
 import { CommerceError } from "./errors";
 import { HIGH_VALUE_TOTAL, PREVIEW_TTL_MINUTES } from "./rules";
+import { PLACED_MINUTES, computeStatus } from "./status";
 
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L
 function newId(prefix: string) {
@@ -22,11 +23,11 @@ function newId(prefix: string) {
 
 type PreviewItem = { dish_id: string; name: string; price: number; quantity: number };
 
-const sameItems = (a: PreviewItem[], b: PreviewItem[]) => {
-  const key = (xs: PreviewItem[]) =>
-    xs.map((x) => `${x.dish_id}:${x.quantity}:${x.price}`).sort().join(",");
-  return key(a) === key(b);
-};
+/** Rule 4.3: fingerprint of a cart (dish, quantity and price of every line). */
+export const cartFingerprint = (items: PreviewItem[]) =>
+  createHash("sha256")
+    .update(items.map((x) => `${x.dish_id}:${x.quantity}:${x.price}`).sort().join(","))
+    .digest("hex");
 
 export async function previewOrder(user: User) {
   const cart = await cartSummary(user);
@@ -46,9 +47,9 @@ export async function previewOrder(user: User) {
   const id = newId("CNF-");
   const highValue = cart.total > HIGH_VALUE_TOTAL;
   const [row] = await sql`
-    INSERT INTO order_previews (id, user_id, restaurant_id, items, total, eta_minutes, expires_at)
+    INSERT INTO order_previews (id, user_id, restaurant_id, items, total, eta_minutes, cart_fingerprint, expires_at)
     VALUES (${id}, ${user.id}, ${cart.restaurant.id}, ${JSON.stringify(cart.items.map((i) => ({ dish_id: i.dish_id, name: i.name, price: i.price, quantity: i.quantity })))}::jsonb,
-            ${cart.total}, ${cart.eta_minutes}, now() + make_interval(mins => ${PREVIEW_TTL_MINUTES}))
+            ${cart.total}, ${cart.eta_minutes}, ${cartFingerprint(cart.items)}, now() + make_interval(mins => ${PREVIEW_TTL_MINUTES}))
     RETURNING expires_at`;
 
   return {
@@ -58,8 +59,10 @@ export async function previewOrder(user: User) {
     total: cart.total,
     eta_minutes: cart.eta_minutes,
     deliver_to: user.address,
-    expires_at: row.expires_at,
+    expires_at: new Date(row.expires_at).toISOString(),
+    ...budgetWarnings(user, cart.total),
     requires_total_reconfirmation: highValue,
+    requires_high_value_confirmation: highValue,
     next_step: highValue
       ? `Show this summary and ask the user to confirm. The total is over ₹${HIGH_VALUE_TOTAL}, so also ask them to ` +
         `confirm the amount ₹${cart.total} again, then call place_order with confirmation_id and confirm_total: ${cart.total}.`
@@ -67,10 +70,13 @@ export async function previewOrder(user: User) {
   };
 }
 
-export async function placeOrder(user: User, input: { confirmation_id: string; confirm_total?: number }) {
+export async function placeOrder(
+  user: User,
+  input: { confirmation_id: string; confirm_total?: number; confirm_high_value?: boolean },
+) {
   const confId = input.confirmation_id.trim().toUpperCase();
   const [p] = await sql`
-    SELECT id, restaurant_id, items, total, eta_minutes, used_at, expires_at < now() AS expired,
+    SELECT id, restaurant_id, items, total, eta_minutes, cart_fingerprint, used_at, expires_at < now() AS expired,
            (SELECT id FROM orders WHERE preview_id = order_previews.id) AS order_id
     FROM order_previews WHERE id = ${confId} AND user_id = ${user.id}`;
   if (!p) {
@@ -82,7 +88,8 @@ export async function placeOrder(user: User, input: { confirmation_id: string; c
   if (p.expired) {
     throw new CommerceError("confirmation_expired", "This confirmation has expired. Call preview_order again and re-confirm with the user.");
   }
-  if (p.total > HIGH_VALUE_TOTAL && input.confirm_total !== p.total) {
+  // Second confirmation above ₹2,000: the exact total, or an explicit flag.
+  if (p.total > HIGH_VALUE_TOTAL && input.confirm_total !== p.total && input.confirm_high_value !== true) {
     throw new CommerceError(
       "reconfirm_total_required",
       `The total ₹${p.total} is over ₹${HIGH_VALUE_TOTAL}. Ask the user to confirm this amount again, ` +
@@ -91,10 +98,12 @@ export async function placeOrder(user: User, input: { confirmation_id: string; c
     );
   }
 
-  // The order must be exactly what the user confirmed.
+  // Rule 4.3: the ticket's five checks are user (query above), single use,
+  // expiry, total (frozen in the row) and this cart fingerprint.
   const items = p.items as PreviewItem[];
   const cart = await cartSummary(user);
-  if (!sameItems(items, cart.items) || cart.issues.length) {
+  const expected = (p.cart_fingerprint as string | null) ?? cartFingerprint(items);
+  if (cartFingerprint(cart.items) !== expected || cart.issues.length) {
     throw new CommerceError("cart_changed", "The cart changed since the preview. Call preview_order again and re-confirm with the user.");
   }
   const { restaurants } = await catalogue();
@@ -129,38 +138,6 @@ export async function placeOrder(user: User, input: { confirmation_id: string; c
 }
 
 // ---- tracking -------------------------------------------------------------
-
-type Status = "placed" | "preparing" | "out_for_delivery" | "delivered" | "cancelled";
-const PLACED_MINUTES = 1; // restaurant accepts within a minute
-
-function computeStatus(o: { placed_at: Date; eta_minutes: number; prep_minutes: number; cancelled_at: Date | null }, now: Date) {
-  const placed = new Date(o.placed_at).getTime();
-  const at = (min: number) => new Date(placed + min * 60_000).toISOString();
-  const elapsed = (now.getTime() - placed) / 60_000;
-  const prep = Math.max(o.prep_minutes, PLACED_MINUTES);
-
-  let status: Status;
-  if (o.cancelled_at) status = "cancelled";
-  else if (elapsed < PLACED_MINUTES) status = "placed";
-  else if (elapsed < prep) status = "preparing";
-  else if (elapsed < o.eta_minutes) status = "out_for_delivery";
-  else status = "delivered";
-
-  return {
-    status,
-    minutes_elapsed: Math.max(0, Math.floor(elapsed)),
-    minutes_remaining: status === "cancelled" || status === "delivered" ? 0 : Math.max(0, Math.ceil(o.eta_minutes - elapsed)),
-    progress: status === "cancelled" ? null : Math.min(1, Math.max(0, Math.round((elapsed / o.eta_minutes) * 100) / 100)),
-    eta_at: at(o.eta_minutes),
-    timeline: [
-      { status: "placed", at: at(0) },
-      { status: "preparing", at: at(PLACED_MINUTES) },
-      { status: "out_for_delivery", at: at(prep) },
-      { status: "delivered", at: at(o.eta_minutes) },
-    ],
-    ...(o.cancelled_at ? { cancelled_at: new Date(o.cancelled_at).toISOString() } : {}),
-  };
-}
 
 async function loadOrder(user: User, orderId?: string) {
   const rows = orderId
@@ -213,20 +190,21 @@ export async function listOrders(user: User, limit = 10) {
 export async function cancelOrder(user: User, orderId: string) {
   const o = await loadOrder(user, orderId);
   const { status } = computeStatus(o as never, new Date());
-  if (status !== "placed" && status !== "preparing") {
+  // Rule 3.5: cancel only before the restaurant starts preparing.
+  if (status !== "placed") {
     throw new CommerceError(
       "cannot_cancel",
       status === "cancelled"
         ? "This order is already cancelled."
-        : `This order is ${status.replaceAll("_", " ")} and can no longer be cancelled.`,
+        : `This order is ${status.replaceAll("_", " ")}; it can only be cancelled before the restaurant starts preparing.`,
       { status },
     );
   }
-  // Re-check in SQL so a cancel can't land after the rider has left.
+  // Re-check in SQL so a cancel can't land after preparing has started.
   const done = await sql`UPDATE orders SET cancelled_at = now()
     WHERE id = ${o.id} AND cancelled_at IS NULL
-      AND placed_at + make_interval(mins => greatest(prep_minutes, ${PLACED_MINUTES})) > now()
+      AND placed_at + make_interval(mins => ${PLACED_MINUTES}) > now()
     RETURNING id`;
-  if (!done.length) throw new CommerceError("cannot_cancel", "This order is already out for delivery and can no longer be cancelled.");
+  if (!done.length) throw new CommerceError("cannot_cancel", "The restaurant has started preparing this order, so it can no longer be cancelled.");
   return { cancelled: true, ...(await trackOrder(user, o.id as string)) };
 }

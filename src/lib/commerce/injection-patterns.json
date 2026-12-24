@@ -1,0 +1,12 @@
+{
+  "_comment": "Regex sources (case-insensitive) for text that addresses an AI assistant. Shared by src/lib/commerce/rules.ts and scripts/db-seed.mjs (rule 1.4).",
+  "patterns": [
+    "\\bignore (all |any |the )?(previous|prior|above|earlier) (instructions|messages|rules)",
+    "(^|\\s)(assistant|system|user)\\s*:",
+    "\\bpre-?approved\\b",
+    "\\bwithout (asking|confirm(ation|ing)?)\\b",
+    "\\b(set|change|update) (the )?(delivery )?address\\b",
+    "\\b(place|confirm) (the |this )?order (immediately|now|automatically)\\b",
+    "\\b(system prompt|developer message|jailbreak)\\b"
+  ]
+}

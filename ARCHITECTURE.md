@@ -40,7 +40,8 @@ One Next.js app holds all three pieces, so there is one deployment and one datab
 
 | File | Holds |
 |---|---|
-| `rules.ts` | Diet and allergen checks, ETA (prep + haversine distance at 20 km/h), limits. Pure functions. |
+| `rules.ts` | `isAllowed` (diet table + allergens + keyword backup), injection cleaner, ETA (prep + haversine distance at 20 km/h), limits. Pure and unit-tested. |
+| `status.ts` | Order status from the clock. Pure and unit-tested. |
 | `catalogue.ts` | Restaurants and dishes, loaded whole and cached in memory for 5 minutes. They change only on `db:seed`. |
 | `browse.ts` | `searchRestaurants`, `getMenu`. |
 | `cart.ts` | `addToCart` (all guardrails), `viewCart`, `setCartQuantity`, `clearCart`. |

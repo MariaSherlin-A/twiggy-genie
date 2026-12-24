@@ -28,7 +28,7 @@ export default function LoginPage() {
     });
     setBusy(false);
     if (res.ok) router.push("/genie");
-    else setError((await res.json().catch(() => null))?.error ?? "Login failed");
+    else setError((await res.json().catch(() => null))?.message ?? "Login failed");
   }
 
   return (

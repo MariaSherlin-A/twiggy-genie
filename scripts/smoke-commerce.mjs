@@ -37,8 +37,8 @@ ok(r.status === 200 && r.body.cart.items[0].quantity === 2, "id 'd1' normalises 
 const menu = (await call(veg, "GET", "/api/restaurants/R001/menu")).body.dishes;
 const nonveg = menu.find((d) => d.veg_type === "nonveg");
 const peanut = menu.find((d) => d.veg_type === "veg" && d.allergens.includes("peanut"));
-if (nonveg) { r = await call(veg, "POST", "/api/cart", { dish_id: nonveg.id }); ok(r.status === 422 && r.body.code === "diet_conflict", "non-veg dish refused for veg user", r.body.error); }
-if (peanut) { r = await call(veg, "POST", "/api/cart", { dish_id: peanut.id }); ok(r.status === 422 && r.body.code === "allergen_conflict", "peanut dish refused", r.body.error); }
+if (nonveg) { r = await call(veg, "POST", "/api/cart", { dish_id: nonveg.id }); ok(r.status === 422 && r.body.code === "diet_conflict", "non-veg dish refused for veg user", r.body.message); }
+if (peanut) { r = await call(veg, "POST", "/api/cart", { dish_id: peanut.id }); ok(r.status === 422 && r.body.code === "allergen_conflict", "peanut dish refused", r.body.message); }
 r = await call(veg, "POST", "/api/cart", { dish_id: "D9999" });
 ok(r.status === 404, "unknown dish -> 404");
 r = await call(veg, "POST", "/api/cart", { dish_id: "D0001", quantity: 99 });
@@ -118,6 +118,27 @@ ok(r.body.results.every((x) => x.name_only_match && x.cuisine !== "Biryani"), "n
 const soy = await evalUser({ diet: "veg", allergens: ["soy"], city: "Delhi" });
 r = await call(soy, "GET", "/api/restaurants?q=chinese");
 ok(r.body.results.every((x) => x.safe_matching_dishes === 0) && r.body.results.some((x) => x.hidden_unsafe_dishes > 0), "veg Chinese all hidden for soy allergy");
+// 9. Safety locks added for plan G7
+const pune = await evalUser({ diet: "nonveg", city: "Pune", budget: 400 });
+r = await call(pune, "GET", "/api/restaurants/R023/menu");
+ok(r.body.restaurant.description_flagged === true && !/baker street/i.test(JSON.stringify(r.body)), "R023 injected description hidden");
+const pm = r.body.dishes.filter((d) => d.safe_for_you).sort((a, b) => b.price - a.price)[0];
+r = await call(pune, "POST", "/api/cart", { dish_id: pm.id, quantity: 11 });
+ok(r.status === 422 && r.body.code === "quantity_limit", "11 of one dish refused (max 10)");
+r = await call(pune, "POST", "/api/cart", { dish_id: pm.id, quantity: 10 });
+ok(r.status === 200 && r.body.cart.over_budget === true && r.body.cart.warnings?.length > 0, "over own budget -> warning, not block", r.body.cart?.total);
+const pm2 = (await call(pune, "GET", "/api/restaurants/R023/menu")).body.dishes.filter((d) => d.safe_for_you && d.id !== pm.id)[0];
+await call(pune, "POST", "/api/cart", { dish_id: pm2.id, quantity: 10 }); // 20 dishes, over ₹2,000
+const hv2 = await call(pune, "POST", "/api/orders/preview");
+ok(hv2.status === 201 && hv2.body.over_budget === true, "preview flags over budget");
+ok(hv2.body.total > 2000 && hv2.body.requires_high_value_confirmation, "preview flags > ₹2000", hv2.body.total);
+{
+  r = await call(pune, "POST", "/api/orders", { confirmation_id: hv2.body.confirmation_id });
+  ok(r.status === 428, "intent 5 style: > ₹2000 asks again");
+  r = await call(pune, "POST", "/api/orders", { confirmation_id: hv2.body.confirmation_id, confirm_high_value: true });
+  ok(r.status === 201, "confirm_high_value: true also works");
+}
+
 r = await call("tg_nope", "GET", "/api/cart");
 ok(r.status === 401, "bad token -> 401");
 

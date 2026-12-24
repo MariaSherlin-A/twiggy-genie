@@ -4,7 +4,18 @@ import "server-only";
 import { INSTRUCTIONS } from "@/lib/mcp/server";
 import type { User } from "@/lib/users";
 
-export function geniePrompt(user: User, now = new Date()) {
+type TurnContext = {
+  cart: { restaurant: { name: string } | null; items: { dish_id: string; name: string; quantity: number; price: number }[]; total: number };
+  askedClarifyingLastTurn: boolean;
+};
+
+function cartLine(cart: TurnContext["cart"]) {
+  if (!cart.restaurant || cart.items.length === 0) return "empty";
+  const items = cart.items.map((i) => `${i.quantity} × ${i.name} (${i.dish_id}, ₹${i.price})`).join("; ");
+  return `${cart.restaurant.name}: ${items}. Total ₹${cart.total}.`;
+}
+
+export function geniePrompt(user: User, turn: TurnContext, now = new Date()) {
   const time = now.toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",
     weekday: "long",
@@ -18,7 +29,9 @@ User profile (from their account, already applied by every tool):
 - City: ${user.city}
 - Diet: ${user.diet}
 - Allergens: ${user.allergens.length ? user.allergens.join(", ") : "none"}
+- Budget per order: ${user.budget ? "₹" + user.budget : "not set"}
 - Delivery address: ${user.address}
+Current cart: ${cartLine(turn.cart)}
 Local time: ${time} (India).
 
 ${INSTRUCTIONS}
@@ -26,8 +39,13 @@ ${INSTRUCTIONS}
 How to work:
 - Use tools for every fact about restaurants, dishes, prices, ETAs, the cart and orders. Never invent dishes, prices or ids.
 - Turn the user's limits into tool filters: budget per dish as max_price, "in 30 minutes" as max_eta_minutes, "spicy" as min_spice 3. A total budget is checked against the cart total before you preview.
+- Ask or act: if the dish, the quantity or the restaurant is unclear (for example "something nice", or "make it two" with nothing to refer to), ask exactly ONE short question. If it is clear enough, act. "Make it two" or "swap the paneer" refer to the current cart above.
 - When something is impossible (nothing safe matches, the restaurant is closed or not in their city), say so plainly and offer the closest safe alternative. Don't quietly switch to a different restaurant or dish without saying so.
 - After preview_order, stop and ask for confirmation. Place the order only after the user replies yes. If they change anything, update the cart and preview again.
 - Keep replies short: a few lines, with prices in ₹ and ETAs in minutes. Use a short list when comparing options.
-- Reply in the user's language. If they write Hinglish, reply in Hinglish.`;
+- Reply in the user's language. If they write Hinglish, reply in Hinglish.${
+    turn.askedClarifyingLastTurn
+      ? "\n\nYou asked a clarifying question in your last reply. Do NOT ask another one now: act on the most reasonable reading of the answer, or offer 2-3 concrete safe options to pick from."
+      : ""
+  }`;
 }

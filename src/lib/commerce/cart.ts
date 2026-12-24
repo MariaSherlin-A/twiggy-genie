@@ -79,15 +79,22 @@ export async function cartSummary(user: User) {
   };
 }
 
+/** Warnings (not blocks) for the user's own budget and the ₹2,000 rule. */
+export function budgetWarnings(user: User, total: number) {
+  const warnings: string[] = [];
+  const overBudget = user.budget !== null && total > user.budget;
+  if (overBudget) warnings.push(`Total ₹${total} is over the user's budget of ₹${user.budget}. Tell them before going ahead.`);
+  if (total > HIGH_VALUE_TOTAL) warnings.push(`Total is over ₹${HIGH_VALUE_TOTAL}; the user must confirm the amount again before ordering.`);
+  return { over_budget: overBudget, budget: user.budget, ...(warnings.length ? { warnings } : {}) };
+}
+
 export async function viewCart(user: User) {
   const s = await cartSummary(user);
   const summary = { restaurant: s.restaurant, items: s.items, item_count: s.item_count, total: s.total, eta_minutes: s.eta_minutes, issues: s.issues };
   return {
     ...summary,
     deliver_to: user.address,
-    ...(summary.total > HIGH_VALUE_TOTAL
-      ? { warning: `Total is over ₹${HIGH_VALUE_TOTAL}; the user will be asked to confirm the amount again.` }
-      : {}),
+    ...budgetWarnings(user, summary.total),
   };
 }
 

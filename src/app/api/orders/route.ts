@@ -8,6 +8,7 @@ import { authed } from "@/lib/route";
 const placeInput = z.object({
   confirmation_id: z.string().min(1).max(40),
   confirm_total: z.number().int().optional(),
+  confirm_high_value: z.boolean().optional(),
 });
 
 export const GET = authed(async (_req, user) => listOrders(user));

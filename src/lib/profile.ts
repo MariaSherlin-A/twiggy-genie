@@ -81,6 +81,8 @@ const allergens = z.array(z.string()).max(20).transform((list, ctx) => {
   return [...out];
 });
 
+const budget = z.number().int().positive().max(100_000);
+
 // Optional exact location. Without it the user gets their city's centre.
 const location = {
   address: z.string().trim().min(3).max(300).optional(),
@@ -96,6 +98,7 @@ export const signupInput = z
     city,
     diet: diet.default("nonveg"),
     allergens: allergens.default([]),
+    budget: budget.optional(),
     ...location,
   })
   .refine((v) => (v.lat === undefined) === (v.lng === undefined), "give both lat and lng, or neither");
@@ -111,16 +114,16 @@ export const profileUpdateInput = z
     city: city.optional(),
     diet: diet.optional(),
     allergens: allergens.optional(),
+    budget: budget.nullable().optional(), // null clears it
     ...location,
   })
   .refine((v) => (v.lat === undefined) === (v.lng === undefined), "give both lat and lng, or neither");
 
 // Eval profiles look like the intents' profile: { diet, allergens, city, budget? }.
-// budget belongs to a request, not a profile, so it is accepted and ignored.
 export const evalProfileInput = z.object({
   city,
   diet: diet.default("nonveg"),
   allergens: allergens.default([]),
-  budget: z.number().optional(),
+  budget: z.number().positive().max(100_000).transform(Math.round).optional(),
   name: z.string().trim().max(100).optional(),
 });

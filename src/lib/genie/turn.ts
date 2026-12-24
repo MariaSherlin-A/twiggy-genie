@@ -1,0 +1,63 @@
+// Order steps and ask-or-act state, read from the conversation in code
+// (rules 6.1 and 6.2). Pure functions over UI messages, so they are unit-tested.
+import type { UIMessage } from "ai";
+
+const YES =
+  /^(yes|yeah|yep|yup|y|haan|haa|han|ha|haanji|ji|ji haan|confirm|confirmed|ok|okay|okk|sure|go ahead|place it|place the order|place order|order it|do it|theek hai|thik hai|done|correct|perfect)\b/;
+const NOT_YES = /\b(no|nahi|nahin|not|don'?t|wait|change|instead|cancel|remove|but|except|swap|add)\b/;
+
+/** Rule 6.1: is this message a plain yes ("yes / haan / confirm / ok")? */
+export function isYes(text: string): boolean {
+  const t = text.toLowerCase().replace(/[^\p{L}\p{N}\s']/gu, " ").replace(/\s+/g, " ").trim();
+  return YES.test(t) && !NOT_YES.test(t);
+}
+
+export function lastUserText(messages: UIMessage[]): string {
+  const last = [...messages].reverse().find((m) => m.role === "user");
+  return last?.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ").trim() ?? "";
+}
+
+type ToolPart = { type: string; toolName?: string; state?: string; output?: unknown };
+
+function toolResult(part: ToolPart): { name: string; ok: boolean; data: Record<string, unknown> } | null {
+  if (part.type !== "dynamic-tool" || part.state !== "output-available" || !part.toolName) return null;
+  const out = part.output as { content?: { type: string; text?: string }[]; isError?: boolean } | undefined;
+  const text = out?.content?.find((c) => c.type === "text")?.text;
+  let data: Record<string, unknown> = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    /* not JSON */
+  }
+  return { name: part.toolName, ok: !out?.isError && data.ok !== false, data };
+}
+
+const CART_CHANGES = new Set(["add_to_cart", "update_cart_item", "clear_cart", "place_order"]);
+
+/**
+ * Rule 6.1: the confirmation id the user can be saying yes to: the latest
+ * successful preview_order in the conversation, as long as nothing changed
+ * the cart (or placed the order) after it. Null means "not previewed".
+ */
+export function currentPreviewId(messages: UIMessage[]): string | null {
+  let id: string | null = null;
+  for (const m of messages) {
+    if (m.role !== "assistant") continue;
+    for (const p of m.parts as ToolPart[]) {
+      const r = toolResult(p);
+      if (!r || !r.ok) continue;
+      if (r.name === "preview_order" && typeof r.data.confirmation_id === "string") id = r.data.confirmation_id;
+      else if (CART_CHANGES.has(r.name)) id = null;
+    }
+  }
+  return id;
+}
+
+/** Rule 6.2: did Genie's last reply ask a question without doing anything? */
+export function askedClarifyingLastTurn(messages: UIMessage[]): boolean {
+  const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+  if (!lastAssistant) return false;
+  const usedTools = lastAssistant.parts.some((p) => p.type === "dynamic-tool" || p.type.startsWith("tool-"));
+  const text = lastAssistant.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ").trim();
+  return !usedTools && text.endsWith("?");
+}

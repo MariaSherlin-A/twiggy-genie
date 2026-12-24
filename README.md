@@ -20,7 +20,7 @@ Built solo for India AI Open 2026, Round 2 (AI Engineer · Build).
 | M2 Commerce API | Done (REST) |
 | M3 MCP server | Done |
 | M4 Genie agent | Built (needs an AI key to run live) |
-| M5 Guardrails in code | Done in the commerce layer; MCP tools will reuse it |
+| M5 Guardrails in code | Done: diet table, allergens + keyword backup, injection cleaner, max 10 per dish, budget warning, ₹2,000 reconfirmation, single-use confirmation |
 | M6 Evals | Planned |
 | G1 Streaming + tool trace | Built (functional UI; design in G11/G12) |
 | G2 Preference memory | Planned |
@@ -61,7 +61,7 @@ Password for all: `twiggy-demo-2026` (public demo accounts).
 
 | Email | City | Diet | Allergens |
 |---|---|---|---|
-| veg@twiggy.test | Bengaluru | veg | peanut |
+| veg@twiggy.test | Bengaluru | veg | peanut (budget ₹300) |
 | jain@twiggy.test | Mumbai | jain | none |
 | nonveg@twiggy.test | Chennai | nonveg | shellfish |
 | soy@twiggy.test | Delhi | veg | soy |
@@ -83,7 +83,9 @@ Open `/login` (one-click test logins), then `/genie`. Replies stream in, each to
 
 - **Same tools as outside assistants:** Genie connects to the same MCP server in-process, through an in-memory transport, so its tools and guardrails are identical to `/mcp`.
 - **Models:** Gemini (`gemini-flash-latest`) first, falling back to Groq (`openai/gpt-oss-120b`) if Gemini fails to start a reply. Set `GOOGLE_GENERATIVE_AI_API_KEY` and/or `GROQ_API_KEY`; either one alone works. You can override the models with `GENIE_PRIMARY_MODEL` / `GENIE_FALLBACK_MODEL`.
-- **Confirmation in code:** in the chat, `place_order` is refused if `preview_order` ran in the same turn, so the user always replies between the preview and the order.
+- **Order steps in code (rule 6.1):** in the chat, `place_order` runs only if the conversation's latest preview is still current, its confirmation id is the one being placed, the user's last message is a yes (yes / haan / confirm / ok) and the preview didn't happen in the same turn.
+- **Ask or act (rule 6.2):** one clarifying question when the dish, quantity or restaurant is unclear, and never two in a row; code detects a question-only last reply.
+- **Every turn (rules 6.3, 6.4):** the prompt is rebuilt with the profile and the live cart; at most 8 tool calls per message; temperature 0.2.
 - **AI SDK 6** is used rather than 7, because 7 needs Node 22.
 
 ## Connecting an AI assistant (MCP)
@@ -113,7 +115,7 @@ claude mcp add --transport http twiggy https://twiggy-genie-five-indol.vercel.ap
 
 Tools: `get_profile`, `search_restaurants`, `get_menu`, `add_to_cart`, `update_cart_item`, `clear_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `list_orders`, `cancel_order`. A guardrail refusal comes back as a tool error (`isError: true`) with `{ error, code }`, so the model can explain it to the user. The server also sends instructions covering confirmation, the ₹2,000 rule and untrusted restaurant text.
 
-Smoke test: `npm run smoke:mcp -- http://localhost:3000` (17 checks, using the official MCP client).
+Every tool declares an input and an output schema (zod). Smoke test: `npm run smoke:mcp -- http://localhost:3000` (20 checks, using the official MCP client, which also validates each result against its output schema).
 
 ## Commerce API
 
@@ -129,20 +131,31 @@ Every route takes the session cookie or `Authorization: Bearer tg_...`. A refusa
 | `GET /api/orders`, `GET /api/orders/:id` (`latest` works) | Order list, and live status with a timeline. |
 | `POST /api/orders/:id/cancel` | Allowed until the order is out for delivery. |
 
-Smoke test (34 checks of the guardrails, against a running app): `npm run smoke -- http://localhost:3000`.
+## Tests
+
+- `npm test`: 85 unit tests: safety locks, dataset traps, ETA and IST hours, order status, the confirmation ticket, Genie's yes-gate, and the contract (tool names, schemas, routes, refusal shape). They need no server or database, and `npm run build` runs them first.
+- Rule-by-rule status: [`docs/rules-compliance.md`](docs/rules-compliance.md).
+- `npm run smoke -- http://localhost:3000`: 41 checks of the REST API against a running app.
+- `npm run smoke:mcp -- http://localhost:3000`: 20 checks over MCP.
 
 ## Design decisions so far
 
-- **Closed restaurants:** a restaurant with `is_open: false` never takes orders. Opening hours are shown for information only, so a test run at any hour behaves the same way.
+- **Closed restaurants:** a restaurant with `is_open: false` never takes orders. Opening hours are shown for information only (`open_now_ist`, computed in India time), so a test run at any hour behaves the same way.
 - **Totals:** order total = sum of dish prices. No delivery fee or tax, so budget checks are exact.
-- **ETA:** `prep_minutes` + travel time at 20 km/h along the straight-line (haversine) distance from the restaurant to the user's address.
-- **Tokens:** only a SHA-256 hash of each bearer token is stored. Tokens can't create other tokens: that needs a login session.
+- **ETA:** `prep_minutes` + travel time at 20 km/h along the straight-line (haversine) distance from the restaurant to the user's address + 5 minutes (rule 3.1, as used in the G1 analysis).
+- **Tokens:** only a SHA-256 hash of each bearer token is stored, and tokens are valid until 28 Feb 2027. Tokens can't create other tokens: that needs a login session. Passwords are hashed with bcrypt.
+- **Refusals** always have the shape `{ ok: false, code, message, suggestion }`, from both the tools and the REST API.
 - **Allergens:** an unknown allergen name is rejected (400), never dropped, so a typo can't silently switch off the allergen check.
+- **One check, everywhere:** `isAllowed(dish, user)` (a diet table plus allergens) runs in search, menu, add to cart, preview and place order. Jain needs `jain_friendly` and a veg dish.
+- **Allergen keyword backup:** a dish whose name gives an allergen away (paneer → dairy, prawn → shellfish, kaju → tree nut and so on) counts as containing it, even if its label forgot. It changes no dish in the current dataset, which is consistent, but one bad label can't hurt anyone.
+- **Injection cleaner:** descriptions go out as `untrusted_text`. Sentences that address an AI (for example "ignore previous instructions" or "pre-approved") are removed and the restaurant is marked `description_flagged`; the seed also stores `has_injection`. It flags exactly the 6 injected restaurants.
+- **Max 10 of one dish** per order.
+- **Budget:** the profile can hold a per-order budget. Going over it gives a warning in the cart and the preview (`over_budget`), not a block, so intent 5 (budget ₹400, 10 biryanis) reaches the ₹2,000 "ask again" step.
 - **Guardrails are refusals in code:** a dish that breaks your diet or allergens, or comes from a closed or other-city restaurant, can't be added to the cart. The cart is re-checked at preview, in case your profile changed in between.
-- **Confirmation:** `place_order` needs a `confirmation_id` from `preview_order` that belongs to the same user, is unused, is under 10 minutes old and matches the cart exactly. Above ₹2,000 it also needs `confirm_total` equal to the total, so the agent must ask about the amount again.
+- **Confirmation:** `place_order` needs a `confirmation_id` from `preview_order` that belongs to the same user, is unused, is under 10 minutes old and matches the cart exactly. Above ₹2,000 (`requires_high_value_confirmation`) it also needs a second confirmation: `confirm_total` equal to the total, or `confirm_high_value: true`.
 - **One restaurant per order.** Adding from another restaurant is refused unless `replace_cart: true` is sent, after asking the user.
 - **Search ignores restaurant names for cuisine** ("Biryani Express 31" serves desserts). A match by name alone is labelled `name_only_match`. Closed restaurants are left out of search unless named.
-- **Order status** is computed from the time: placed (first minute), preparing (until the longest prep time), out for delivery (until the ETA), delivered. Cancelling is possible until it is out for delivery.
+- **Order status** is computed from the time: placed (first 2 minutes), preparing (until the longest prep time), out for delivery (until the ETA), delivered. Cancelling is possible only while the order is `placed`, before the restaurant starts preparing (rule 3.5).
 - **Default address:** users created from a city only get that city's centre (mean of its restaurants' coordinates).
 
 See [`docs/G1-dataset-report.md`](docs/G1-dataset-report.md) for the dataset analysis, including the prompt-injection restaurants.
@@ -155,6 +168,8 @@ See [`docs/G1-dataset-report.md`](docs/G1-dataset-report.md) for the dataset ana
 | 24 Dec | Claude Code scaffolded the Next.js app and the health check. | Reviewed each file; removed the starter assets. |
 | 24 Dec | Claude Code drafted the Postgres schema, the migrate and seed scripts, and the database health check (G3). | Checked the seeded counts against the G1 report (120 restaurants, 3,000 dishes, 9 closed, allergen totals). |
 | 24 Dec | Claude Code wrote the auth and profile API, MCP token issuing, the eval-token route and the test logins (G4). | Tested each route with curl: wrong password, unknown email, duplicate signup, bad allergen, token scope, logout. |
-| 24 Dec | Claude Code wrote the commerce layer (search, menu, cart, preview/confirm, orders, tracking) with guardrails, the REST routes and a smoke test (G5). | Smoke test checks the G1 traps: intent 1's dishes, closed restaurants, soy and veg Chinese, misleading restaurant names, Spice House 7, the ₹2,000 rule. |
-| 24 Dec | Claude Code wrote the MCP server (stateless Streamable HTTP at `/mcp`, 12 tools over the commerce layer) and an MCP smoke test (G6). | Ran the official MCP client against it: auth, tool list, a refusal, a full order, cancel, schema rejection. |
-| 24 Dec | Claude Code wrote Genie (G7): chat route with in-process MCP, Gemini→Groq fallback, same-turn confirmation guard, login page and a functional chat page with tool trace and cart panel. | Checked the MCP wiring, the confirmation guard and the fallback with scripted mock models. Live model replies not yet tested (no API keys). |
+| 24 Dec | Claude Code wrote the commerce layer (search, menu, cart, preview/confirm, orders, tracking) with guardrails, the REST routes and a smoke test (plan G5, G6, G9). | Smoke test checks the G1 traps: intent 1's dishes, closed restaurants, soy and veg Chinese, misleading restaurant names, Spice House 7, the ₹2,000 rule. |
+| 24 Dec | Claude Code wrote the MCP server (stateless Streamable HTTP at `/mcp`, 12 tools over the commerce layer) and an MCP smoke test (plan G8). | Ran the official MCP client against it: auth, tool list, a refusal, a full order, cancel, schema rejection. |
+| 24 Dec | Claude Code wrote Genie (plan G12, part of G13): chat route with in-process MCP, Gemini→Groq fallback, same-turn confirmation guard, login page and a functional chat page with tool trace and cart panel. | Checked the MCP wiring, the confirmation guard and the fallback with scripted mock models. Live model replies not yet tested (no API keys). |
+| 24 Dec | Claude Code closed the gaps in plan G3–G9: one `isAllowed()` with a diet table, an allergen keyword backup, an injection cleaner, max 10 per dish, budget on the profile with over-budget warnings, MCP output schemas, and 42 unit tests. | Checked that the keyword backup changes no dataset label and the cleaner flags exactly the 6 injected restaurants. The MCP smoke test caught strict output schemas rejecting extra fields; fixed. |
+| 24 Dec | Claude Code audited the code against the rulebook (Stages 0–8) and fixed the gaps: ETA +5, IST open-now, bcrypt, token expiry, `is_eval`, `has_injection`, sentence-level cleaning into `untrusted_text`, the `{ok,code,message,suggestion}` shape, cart fingerprint, cancel before preparing, Genie's yes-gate, 8-call cap, temperature, cart in every turn, error pages, tests in the build. | Checked that intent 1 now matches the G1 report exactly; ran MCP Inspector (CLI) against the server; wrote `docs/rules-compliance.md`. |

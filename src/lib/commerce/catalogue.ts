@@ -10,6 +10,7 @@ export type Restaurant = {
   city: City;
   cuisine: string;
   description: string; // UNTRUSTED text from the dataset
+  has_injection: boolean; // set by the seed (rule 1.4)
   lat: number;
   lng: number;
   rating: number;
@@ -43,7 +44,7 @@ let cached: { at: number; data: Promise<Catalogue> } | undefined;
 async function load(): Promise<Catalogue> {
   const [rs, ds] = await Promise.all([
     sql`SELECT id, name, city, cuisine, description, lat, lng, rating::float8 AS rating,
-               open_hours, is_open, price_band FROM restaurants ORDER BY id`,
+               open_hours, is_open, price_band, has_injection FROM restaurants ORDER BY id`,
     sql`SELECT id, restaurant_id, name, veg_type, jain_friendly, spice_level, allergens,
                price, prep_minutes, rating::float8 AS rating FROM dishes ORDER BY id`,
   ]);

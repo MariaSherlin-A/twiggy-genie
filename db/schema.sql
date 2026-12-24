@@ -106,6 +106,21 @@ CREATE INDEX IF NOT EXISTS orders_user_idx ON orders (user_id, placed_at DESC);
 -- G5: longest prep time among the items, so tracking knows when "preparing" ends.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS prep_minutes integer NOT NULL DEFAULT 0;
 
+-- The user's own budget per order (rupees). Going over it is a warning, not a block.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS budget integer CHECK (budget > 0);
+
+-- Rule 1.4: the seed marks restaurants whose description holds an injection.
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS has_injection boolean NOT NULL DEFAULT false;
+
+-- Rule 2.4: users made by /api/eval/token are marked, for cleanup.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_eval boolean NOT NULL DEFAULT false;
+
+-- Rule 2.3: MCP tokens expire (judges' tokens stay valid until 28 Feb 2027).
+ALTER TABLE api_tokens ADD COLUMN IF NOT EXISTS expires_at timestamptz;
+
+-- Rule 4.3: the ticket stores a fingerprint of the cart it was made from.
+ALTER TABLE order_previews ADD COLUMN IF NOT EXISTS cart_fingerprint text;
+
 CREATE TABLE IF NOT EXISTS order_items (
   order_id text NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
   dish_id  text NOT NULL REFERENCES dishes (id),

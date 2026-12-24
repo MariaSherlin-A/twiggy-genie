@@ -4,14 +4,15 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "vitest run && next build",
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "node --env-file=.env.local scripts/db-migrate.mjs",
     "db:seed": "node --env-file=.env.local scripts/db-seed.mjs",
     "db:seed-users": "node --env-file=.env.local scripts/db-seed-users.mjs",
     "smoke": "node --env-file-if-exists=.env.local scripts/smoke-commerce.mjs",
-    "smoke:mcp": "node --env-file-if-exists=.env.local scripts/smoke-mcp.mjs"
+    "smoke:mcp": "node --env-file-if-exists=.env.local scripts/smoke-mcp.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.156",
@@ -22,6 +23,7 @@
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@neondatabase/serverless": "^1.2.2",
     "ai": "^6.0.353",
+    "bcryptjs": "^3.0.3",
     "jose": "^6.3.1",
     "next": "16.5.3",
     "react": "19.3.1",
@@ -37,6 +39,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   }
 }
