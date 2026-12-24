@@ -1,86 +1,98 @@
 "use client";
-// Login page. Plain for now; the visual design comes in G11/G12.
+// Login (Night market design). Demo people first: one click logs in as a
+// seeded test user so anyone can try Genie with a real profile.
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-
-const TEST_LOGINS = [
-  { email: "veg@twiggy.test", label: "Veg, peanut allergy · Bengaluru" },
-  { email: "jain@twiggy.test", label: "Jain · Mumbai" },
-  { email: "nonveg@twiggy.test", label: "Shellfish allergy · Chennai" },
-  { email: "soy@twiggy.test", label: "Veg, soy allergy · Delhi" },
-];
-const TEST_PASSWORD = "twiggy-demo-2026";
+import { DEMO_PASSWORD, PERSONAS } from "@/lib/personas";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
 
   async function login(e: string, p: string) {
-    setBusy(true);
+    setBusy(e);
     setError(null);
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ email: e, password: p }),
-    });
-    setBusy(false);
-    if (res.ok) router.push("/genie");
-    else setError((await res.json().catch(() => null))?.message ?? "Login failed");
+    }).catch(() => null);
+    if (res?.ok) return router.push("/genie");
+    setBusy(null);
+    setError(res ? ((await res.json().catch(() => null))?.message ?? "Login failed") : "Couldn't reach Twiggy. Check your connection.");
   }
 
-  return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-6 py-16">
-      <h1 className="text-2xl font-semibold">Log in to Twiggy</h1>
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(ev) => {
-          ev.preventDefault();
-          void login(email, password);
-        }}
-      >
-        <input
-          className="rounded-lg border border-neutral-300 px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900"
-          type="email"
-          placeholder="Email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-        <input
-          className="rounded-lg border border-neutral-300 px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900"
-          type="password"
-          placeholder="Password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
-        <button disabled={busy} className="rounded-lg bg-orange-600 px-3 py-2 font-medium text-white disabled:opacity-50">
-          {busy ? "Logging in…" : "Log in"}
-        </button>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-      </form>
+  const spinner = <span aria-hidden className="inline-block size-4 animate-spin rounded-full border-2 border-line-strong border-t-accent" />;
 
-      <section className="space-y-2">
-        <h2 className="text-sm font-medium text-neutral-500">Test logins (one click)</h2>
-        <ul className="space-y-2">
-          {TEST_LOGINS.map((t) => (
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-8 px-5 py-14">
+      <Link href="/" className="flex items-center gap-2.5 self-start">
+        <svg width="32" height="32" viewBox="0 0 36 36" aria-hidden><circle cx="18" cy="18" r="18" fill="#c5f04a" /><path d="M10 22c4-1 5-10 8-10s4 9 8 10" stroke="#0d1210" strokeWidth="2.6" fill="none" strokeLinecap="round" /></svg>
+        <span className="font-display text-lg font-bold">Twiggy Genie</span>
+      </Link>
+
+      <section className="flex flex-col gap-3">
+        <h1 className="font-display text-2xl font-bold tracking-tight">Try it as a demo person</h1>
+        <p className="text-sm text-muted">Each has a different diet, allergy and city, so Genie shows different food. One click, no sign-up.</p>
+        <ul className="flex flex-col gap-2">
+          {PERSONAS.map((t) => (
             <li key={t.email}>
               <button
-                disabled={busy}
-                onClick={() => void login(t.email, TEST_PASSWORD)}
-                className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-left text-sm hover:border-orange-500 dark:border-neutral-800"
+                disabled={!!busy}
+                onClick={() => void login(t.email, DEMO_PASSWORD)}
+                className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left hover:border-accent disabled:opacity-60"
               >
-                <span className="font-medium">{t.email}</span>
-                <span className="block text-neutral-500">{t.label}</span>
+                <span className="flex-1">
+                  <span className="block font-semibold">{t.label}</span>
+                  <span className="block font-mono text-xs text-muted">{t.email}</span>
+                </span>
+                {busy === t.email && spinner}
               </button>
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-semibold text-muted">Or log in with your account</h2>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            void login(email, password);
+          }}
+        >
+          <label className="sr-only" htmlFor="email">Email</label>
+          <input
+            id="email"
+            className="min-h-11 rounded-lg border border-line bg-raised px-3"
+            type="email"
+            placeholder="Email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+          <label className="sr-only" htmlFor="password">Password</label>
+          <input
+            id="password"
+            className="min-h-11 rounded-lg border border-line bg-raised px-3"
+            type="password"
+            placeholder="Password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          <button disabled={!!busy} className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-3 font-bold text-ground disabled:opacity-50">
+            {busy && busy === email ? <>{spinner} Logging in…</> : "Log in"}
+          </button>
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        </form>
       </section>
     </main>
   );

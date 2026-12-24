@@ -1,0 +1,246 @@
+"use client";
+// Pieces of a Genie message: tool-call cards, the order preview card and a
+// small, safe text formatter (no HTML is ever injected).
+import type { UIMessage } from "ai";
+import type { ReactNode } from "react";
+
+export type ToolPart = Extract<UIMessage["parts"][number], { type: "dynamic-tool" }>;
+
+export function Spinner({ className = "size-4" }: { className?: string }) {
+  return <span aria-hidden className={`inline-block shrink-0 animate-spin rounded-full border-2 border-line-strong border-t-accent ${className}`} />;
+}
+
+/** MCP tool results are { content: [{ type: "text", text: "<json>" }] }. */
+export function toolOutput(output: unknown): { data: Record<string, unknown>; isError: boolean } {
+  const o = output as { content?: { type: string; text?: string }[]; isError?: boolean } | undefined;
+  const text = o?.content?.find((c) => c.type === "text")?.text;
+  let data: Record<string, unknown> = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = { message: text };
+  }
+  return { data, isError: !!o?.isError || data.ok === false };
+}
+
+const LABELS: Record<string, [running: string, done: string]> = {
+  get_profile: ["Reading your profile", "Read your profile"],
+  search_restaurants: ["Searching restaurants", "Searched restaurants"],
+  get_menu: ["Reading the menu", "Read the menu"],
+  add_to_cart: ["Adding to cart", "Added to cart"],
+  update_cart_item: ["Updating cart", "Updated cart"],
+  clear_cart: ["Clearing cart", "Cleared cart"],
+  view_cart: ["Checking cart", "Checked cart"],
+  preview_order: ["Preparing order preview", "Prepared order preview"],
+  place_order: ["Placing order", "Placed order"],
+  track_order: ["Checking order status", "Checked order status"],
+  list_orders: ["Looking up your orders", "Looked up your orders"],
+  cancel_order: ["Cancelling order", "Cancelled order"],
+};
+
+function resultSummary(name: string, d: Record<string, unknown>): string | null {
+  const n = (k: string) => (Array.isArray(d[k]) ? (d[k] as unknown[]).length : null);
+  switch (name) {
+    case "search_restaurants":
+      return `${d.total_results ?? n("results") ?? 0} restaurants`;
+    case "get_menu":
+      return `${n("dishes") ?? 0} dishes`;
+    case "add_to_cart":
+    case "update_cart_item":
+    case "view_cart": {
+      const total = (d.cart as { total?: unknown } | undefined)?.total ?? d.total;
+      return typeof total === "number" ? `cart ₹${total}` : null;
+    }
+    case "preview_order":
+      return typeof d.total === "number" ? `₹${d.total}` : null;
+    case "place_order":
+    case "track_order":
+    case "cancel_order":
+      return typeof d.order_id === "string" ? `${d.order_id} · ${String(d.status ?? "").replaceAll("_", " ")}` : null;
+    case "list_orders":
+      return `${n("orders") ?? 0} orders`;
+    default:
+      return null;
+  }
+}
+
+function argSummary(input: unknown): string {
+  if (!input || typeof input !== "object") return "";
+  return Object.entries(input as Record<string, unknown>)
+    .map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`)
+    .join(" · ");
+}
+
+export function ToolCard({ part }: { part: ToolPart }) {
+  const done = part.state === "output-available";
+  const failed = part.state === "output-error";
+  const out = done ? toolOutput(part.output) : null;
+  const refused = !!out?.isError;
+  const [running, finished] = LABELS[part.toolName] ?? [part.toolName, part.toolName];
+  const summary = out && !refused ? resultSummary(part.toolName, out.data) : null;
+  const args = argSummary(part.input);
+
+  return (
+    <details className="group my-2 rounded-xl border border-line bg-[#121815] font-mono text-[12.5px]">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 px-3.5 py-2 [&::-webkit-details-marker]:hidden">
+        {!done && !failed ? (
+          <Spinner className="size-3.5" />
+        ) : failed || refused ? (
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden className="shrink-0"><circle cx="7" cy="7" r="6.5" fill="#3a1d1a" /><path d="M4.5 4.5l5 5M9.5 4.5l-5 5" stroke="#ff8a7a" strokeWidth="1.6" /></svg>
+        ) : (
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden className="shrink-0"><circle cx="7" cy="7" r="6.5" fill="#1f3a2a" /><path d="M4 7l2 2 4-4" stroke="#c5f04a" strokeWidth="1.6" fill="none" /></svg>
+        )}
+        <span className="text-ink">{done || failed ? finished : running}</span>
+        <span className="text-accent">{part.toolName}</span>
+        <span className="ml-auto truncate text-muted">
+          {refused ? <span className="text-danger">refused: {String(out?.data.code ?? "")}</span> : failed ? <span className="text-danger">error</span> : summary}
+        </span>
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden className="shrink-0 transition-transform group-open:rotate-180"><path d="M3 4.5l3 3 3-3" stroke="#9aa7a0" strokeWidth="1.5" fill="none" /></svg>
+      </summary>
+      <div className="space-y-2 border-t border-line px-3.5 py-3 text-muted">
+        {args && <p className="break-words">{args}</p>}
+        {refused && typeof out?.data.message === "string" && <p className="font-sans text-sm text-danger">{out.data.message}</p>}
+        {out && <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-[11.5px]">{JSON.stringify(out.data, null, 2)}</pre>}
+        {failed && <p className="text-danger">{part.errorText}</p>}
+      </div>
+    </details>
+  );
+}
+
+type PreviewItem = { name: string; quantity: number; price: number; line_total?: number };
+
+/** The order preview, with a yes button while it is still the current one. */
+export function PreviewCard({
+  data,
+  state,
+  onYes,
+  disabled,
+}: {
+  data: Record<string, unknown>;
+  state: "current" | "replaced" | "ordered";
+  onYes: (text: string) => void;
+  disabled: boolean;
+}) {
+  const items = (data.items as PreviewItem[] | undefined) ?? [];
+  const total = Number(data.total ?? 0);
+  const highValue = !!data.requires_high_value_confirmation || !!data.requires_total_reconfirmation;
+  const restaurant = (data.restaurant as { name?: string } | undefined)?.name;
+  const warnings = (data.warnings as string[] | undefined) ?? [];
+  const current = state === "current";
+
+  return (
+    <section
+      aria-label="Order preview"
+      className={`my-3 flex flex-col gap-2.5 rounded-2xl border bg-raised p-5 ${current ? "border-accent" : "border-line opacity-70"}`}
+    >
+      <span className={`text-xs font-bold uppercase tracking-[0.08em] ${current ? "text-accent" : "text-muted"}`}>
+        {state === "ordered" ? "Order preview · ordered" : state === "replaced" ? "Order preview · replaced by a newer one" : "Order preview · needs your yes"}
+      </span>
+      <ul className="flex flex-col gap-1">
+        {items.map((i) => (
+          <li key={i.name} className="flex justify-between gap-4">
+            <span>
+              {i.name} × {i.quantity}
+            </span>
+            <span>₹{i.line_total ?? i.price * i.quantity}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="flex justify-between font-display text-xl font-bold">
+        <span>Total</span>
+        <span>₹{total}</span>
+      </p>
+      <p className="text-[13px] text-muted">
+        {restaurant} → {String(data.deliver_to ?? "your saved address")}
+        {typeof data.eta_minutes === "number" && ` · about ${data.eta_minutes} min`}
+        {current && " · expires 10 min after it was made"}
+      </p>
+      {data.over_budget === true && <p className="text-sm text-warn">This is over your budget.</p>}
+      {highValue && current && <p className="text-sm text-warn">Over ₹2,000: please confirm the amount once more.</p>}
+      {warnings.length > 0 && !data.over_budget && !highValue && <p className="text-sm text-warn">{warnings[0]}</p>}
+      {current && (
+        <div className="flex flex-wrap gap-2.5 pt-1">
+          <button
+            disabled={disabled}
+            onClick={() => onYes(highValue ? `Yes, place the order for ₹${total}` : "Yes, place the order")}
+            className="min-h-11 rounded-full bg-accent px-6 font-bold text-ground disabled:opacity-50"
+          >
+            {highValue ? `Yes, place the ₹${total} order` : "Yes, place order"}
+          </button>
+          <button
+            disabled={disabled}
+            onClick={() => onYes("Not yet, I want to change something")}
+            className="min-h-11 rounded-full border border-line-strong px-5 font-semibold disabled:opacity-50"
+          >
+            Change something
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Order placed confirmation, shown under place_order. */
+export function PlacedCard({ data }: { data: Record<string, unknown> }) {
+  return (
+    <section aria-label="Order placed" className="my-3 flex items-center gap-3 rounded-2xl border border-line bg-raised p-4">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden className="shrink-0"><circle cx="14" cy="14" r="13" fill="#1f3a2a" /><path d="M8.5 14l3.8 3.8L19.5 10.5" stroke="#c5f04a" strokeWidth="2.2" fill="none" /></svg>
+      <span className="flex flex-col">
+        <span className="font-semibold">
+          Order {String(data.order_id)} placed · ₹{String(data.total)}
+        </span>
+        <span className="text-[13px] text-muted">
+          Arrives in about {String(data.eta_minutes)} min. You can cancel while it says “placed”. Live status is in the side panel.
+        </span>
+      </span>
+    </section>
+  );
+}
+
+// ---- text ---------------------------------------------------------------
+
+function inline(text: string): ReactNode[] {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((seg, i) =>
+    seg.startsWith("**") && seg.endsWith("**") && seg.length > 4 ? (
+      <strong key={i} className="font-semibold text-ink">
+        {seg.slice(2, -2)}
+      </strong>
+    ) : (
+      seg
+    ),
+  );
+}
+
+/** Paragraphs, "- " / "1. " lists and **bold**; everything else is plain text. */
+export function RichText({ text }: { text: string }) {
+  const blocks: ReactNode[] = [];
+  let list: { ordered: boolean; items: string[] } | null = null;
+  const flush = () => {
+    if (!list) return;
+    const Tag = list.ordered ? "ol" : "ul";
+    blocks.push(
+      <Tag key={blocks.length} className={`my-1.5 space-y-1 pl-5 ${list.ordered ? "list-decimal" : "list-disc"} marker:text-muted`}>
+        {list.items.map((it, i) => (
+          <li key={i}>{inline(it)}</li>
+        ))}
+      </Tag>,
+    );
+    list = null;
+  };
+  for (const raw of text.split("\n")) {
+    const line = raw.trimEnd();
+    const bullet = /^\s*[-*•]\s+(.*)$/.exec(line);
+    const numbered = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+    if (bullet || numbered) {
+      const ordered = !!numbered;
+      if (list && list.ordered !== ordered) flush();
+      list ??= { ordered, items: [] };
+      list.items.push((bullet ?? numbered)![1]);
+    } else {
+      flush();
+      if (line.trim()) blocks.push(<p key={blocks.length} className="my-1.5">{inline(line.replace(/^#+\s*/, ""))}</p>);
+    }
+  }
+  flush();
+  return <>{blocks}</>;
+}

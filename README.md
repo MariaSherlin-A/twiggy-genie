@@ -22,7 +22,7 @@ Built solo for India AI Open 2026, Round 2 (AI Engineer · Build).
 | M4 Genie agent | Built (needs an AI key to run live) |
 | M5 Guardrails in code | Done: diet table, allergens + keyword backup, injection cleaner, max 10 per dish, budget warning, ₹2,000 reconfirmation, single-use confirmation |
 | M6 Evals | Planned |
-| G1 Streaming + tool trace | Built (functional UI; design in G11/G12) |
+| G1 Streaming + tool trace | Done: streaming chat, a card per tool call, order preview card with a yes button, live cart and order panel (needs an AI key for real replies) |
 | G2 Preference memory | Planned |
 | G3 Live order tracking | Planned |
 | Bonus: Hinglish, voice, time/weather suggestions | Planned |
@@ -79,7 +79,12 @@ Password for all: `twiggy-demo-2026` (public demo accounts).
 
 ## Genie (web chat)
 
-Open `/login` (one-click test logins), then `/genie`. Replies stream in, each tool call shows as an expandable trace entry (input, output, refusal code), and the side panel shows the live cart and the latest order's status.
+Open `/login` and pick a demo person (one click), then chat at `/genie`. The design is "Night market" (picked from three looks in G11; sources in [`docs/design/stills/`](docs/design/stills/)).
+
+- **Chat:** replies stream in. Each tool call is a card ("Searching restaurants · 3 restaurants") that opens to show the arguments and the raw result; a refusal shows its code and message.
+- **Order preview card:** `preview_order` renders as a card with items, total, ETA and address, plus **Yes, place order** / **Change something** buttons. The yes button just sends "Yes, place the order", so the same code-level yes-gate applies. Older previews are marked "replaced" or "ordered".
+- **Side panel:** live cart with a budget bar, the safety checks applied to it (diet, allergens by label and ingredient words, open and in your city, budget, ₹2,000 rule), live order status (polled every 10 s while an order is in progress) and the demo-person switcher. On phones it opens as a sheet from the cart bar.
+- **Friendly errors:** no AI key, a long chat, a network failure or a model error each get a plain message, with Try again where it helps.
 
 - **Same tools as outside assistants:** Genie connects to the same MCP server in-process, through an in-memory transport, so its tools and guardrails are identical to `/mcp`.
 - **Models:** Gemini (`gemini-flash-latest`) first, falling back to Groq (`openai/gpt-oss-120b`) if Gemini fails to start a reply. Set `GOOGLE_GENERATIVE_AI_API_KEY` and/or `GROQ_API_KEY`; either one alone works. You can override the models with `GENIE_PRIMARY_MODEL` / `GENIE_FALLBACK_MODEL`.
@@ -87,6 +92,7 @@ Open `/login` (one-click test logins), then `/genie`. Replies stream in, each to
 - **Ask or act (rule 6.2):** one clarifying question when the dish, quantity or restaurant is unclear, and never two in a row; code detects a question-only last reply.
 - **Every turn (rules 6.3, 6.4):** the prompt is rebuilt with the profile and the live cart; at most 8 tool calls per message; temperature 0.2.
 - **AI SDK 6** is used rather than 7, because 7 needs Node 22.
+- **Testing without an AI key:** `GENIE_TEST_MODEL=scripted npm run dev` swaps the model for a scripted stand-in ([`scripted-model.ts`](src/lib/genie/scripted-model.ts)) that drives the real tools through search → pick → preview → yes → place, cart and tracking. It is for testing the page and guards only, and is ignored on the production deployment.
 
 ## Connecting an AI assistant (MCP)
 
@@ -189,3 +195,4 @@ See [`docs/G1-dataset-report.md`](docs/G1-dataset-report.md) for the dataset ana
 | 24 Dec | Claude Code closed the gaps in plan G3–G9: one `isAllowed()` with a diet table, an allergen keyword backup, an injection cleaner, max 10 per dish, budget on the profile with over-budget warnings, MCP output schemas, and 42 unit tests. | Checked that the keyword backup changes no dataset label and the cleaner flags exactly the 6 injected restaurants. The MCP smoke test caught strict output schemas rejecting extra fields; fixed. |
 | 24 Dec | Claude Code audited the code against the rulebook (Stages 0–8) and fixed the gaps: ETA +5, IST open-now, bcrypt, token expiry, `is_eval`, `has_injection`, sentence-level cleaning into `untrusted_text`, the `{ok,code,message,suggestion}` shape, cart fingerprint, cancel before preparing, Genie's yes-gate, 8-call cap, temperature, cart in every turn, error pages, tests in the build. | Checked that intent 1 now matches the G1 report exactly; ran MCP Inspector (CLI) against the server; wrote `docs/rules-compliance.md`. |
 | 24 Dec | Claude Code wrote the `/connect` page (create a token, copy a snippet for Claude Desktop, Claude Code, Cursor or Inspector, list and revoke tokens), the token list/revoke API and a script that places a full order through MCP Inspector (plan G10). | Ran the Inspector proof (order placed and tracked); checked that a revoked token gets 401 on `/mcp` and that the transcript holds no token. Claude Desktop tested by hand (screenshots in `docs/proof/`). |
+| 24 Dec | Claude Code drew three design looks as stills (G11, I picked "Night market") and built the chat page in it (G12): tool-call cards, preview card with a yes button, live cart, safety checks, live order steps, demo-person switching, friendly errors, phone sheet, plus a scripted test model for runs without an AI key. | Went through a full order in Chrome as the veg demo person (search → pick → preview → yes → placed → tracking), switched to the Jain person, checked the phone layout and the no-key error on a production build. No console errors. |

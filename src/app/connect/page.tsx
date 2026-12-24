@@ -111,8 +111,8 @@ export default function ConnectPage() {
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 space-y-8 px-4 py-8">
       <header className="space-y-2">
-        <h1 className="text-2xl font-semibold">Connect an AI assistant</h1>
-        <p className="text-neutral-500">
+        <h1 className="font-display text-2xl font-bold">Connect an AI assistant</h1>
+        <p className="text-muted">
           Order from Claude Desktop, Claude Code, Cursor or any MCP client. They use the same tools and safety rules as Genie:
           your diet and allergens are applied, and nothing is ordered until you confirm a preview.
         </p>
@@ -122,19 +122,19 @@ export default function ConnectPage() {
         <h2 className="font-medium">1. Create a token</h2>
         <div className="flex flex-wrap gap-2">
           <input
-            className="flex-1 rounded-lg border border-neutral-300 px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900"
+            className="flex-1 rounded-lg border border-line px-3 py-2"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="Label, e.g. Claude Desktop"
             maxLength={60}
           />
-          <button onClick={() => void create()} disabled={busy} className="rounded-lg bg-orange-600 px-4 py-2 font-medium text-white disabled:opacity-50">
+          <button onClick={() => void create()} disabled={busy} className="rounded-lg bg-accent px-4 py-2 font-medium text-ground disabled:opacity-50">
             {busy ? "Creating…" : "Create token"}
           </button>
         </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-danger">{error}</p>}
         {newToken && (
-          <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+          <p className="rounded-lg border border-warn/50 bg-raised p-3 text-sm text-warn">
             Your token is filled into the snippet below. Copy it now: it won&apos;t be shown again. Anyone with it can order
             as you, so keep it private and revoke it below if it leaks.
           </p>
@@ -150,16 +150,16 @@ export default function ConnectPage() {
               role="tab"
               aria-selected={client === c.id}
               onClick={() => setClient(c.id)}
-              className={`rounded-full border px-3 py-1 text-sm ${client === c.id ? "border-orange-600 bg-orange-600 text-white" : "border-neutral-300 dark:border-neutral-700"}`}
+              className={`rounded-full border px-3 py-1 text-sm ${client === c.id ? "border-accent bg-accent text-ground" : "border-line"}`}
             >
               {c.name}
             </button>
           ))}
         </div>
-        <p className="text-sm text-neutral-500">{WHERE[client]}</p>
+        <p className="text-sm text-muted">{WHERE[client]}</p>
         <div className="relative">
-          <pre className="overflow-x-auto rounded-lg bg-neutral-100 p-4 text-sm dark:bg-neutral-900">{text}</pre>
-          <button onClick={() => void copy()} className="absolute right-2 top-2 rounded-md border border-neutral-300 bg-white px-2 py-1 text-xs dark:border-neutral-700 dark:bg-neutral-800">
+          <pre className="overflow-x-auto rounded-lg bg-raised p-4 text-sm">{text}</pre>
+          <button onClick={() => void copy()} className="absolute right-2 top-2 rounded-md border border-line bg-surface px-2 py-1 text-xs">
             {copied ? "Copied" : "Copy"}
           </button>
         </div>
@@ -167,13 +167,13 @@ export default function ConnectPage() {
 
       <section className="space-y-2">
         <h2 className="font-medium">3. Try it</h2>
-        <p className="text-sm text-neutral-500">Ask your assistant, for example:</p>
+        <p className="text-sm text-muted">Ask your assistant, for example:</p>
         <ul className="list-disc space-y-1 pl-5 text-sm">
           <li>&ldquo;Using Twiggy, find something spicy under ₹300 that arrives in 30 minutes.&rdquo;</li>
           <li>&ldquo;Add the first one to my cart and show me the order preview.&rdquo;</li>
           <li>&ldquo;Yes, place it.&rdquo; then &ldquo;Where is my order?&rdquo;</li>
         </ul>
-        <p className="text-sm text-neutral-500">
+        <p className="text-sm text-muted">
           The assistant must show you a preview (items, total, ETA, address) and get your yes before ordering. Twiggy refuses
           an order without a fresh preview.
         </p>
@@ -182,25 +182,25 @@ export default function ConnectPage() {
       <section className="space-y-2">
         <h2 className="font-medium">Your tokens</h2>
         {tokens === null ? (
-          <p className="text-sm text-neutral-500">Loading…</p>
+          <p className="text-sm text-muted">Loading…</p>
         ) : tokens.length === 0 ? (
-          <p className="text-sm text-neutral-500">None yet.</p>
+          <p className="text-sm text-muted">None yet.</p>
         ) : (
-          <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200 text-sm dark:divide-neutral-800 dark:border-neutral-800">
+          <ul className="divide-y divide-line rounded-lg border border-line text-sm">
             {tokens.map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-3 px-3 py-2">
                 <span>
                   <span className="font-medium">{t.label ?? "Unnamed"}</span>{" "}
-                  <span className="font-mono text-neutral-400">{t.id}</span>
-                  <span className="block text-neutral-500">
+                  <span className="font-mono text-muted">{t.id}</span>
+                  <span className="block text-muted">
                     Created {new Date(t.created_at).toLocaleDateString("en-IN")}
                     {t.expires_at && ` · valid until ${new Date(t.expires_at).toLocaleDateString("en-IN")}`}
                   </span>
                 </span>
                 {t.revoked ? (
-                  <span className="text-neutral-400">Revoked</span>
+                  <span className="text-muted">Revoked</span>
                 ) : (
-                  <button onClick={() => void revoke(t.id)} className="text-red-600 hover:underline">
+                  <button onClick={() => void revoke(t.id)} className="text-danger hover:underline">
                     Revoke
                   </button>
                 )}
@@ -211,7 +211,7 @@ export default function ConnectPage() {
       </section>
 
       <p className="text-sm">
-        <Link href="/genie" className="text-orange-600 hover:underline">
+        <Link href="/genie" className="text-accent hover:underline">
           Or use Genie, Twiggy&apos;s own chat →
         </Link>
       </p>

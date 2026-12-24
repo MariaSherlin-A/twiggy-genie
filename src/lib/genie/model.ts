@@ -7,6 +7,7 @@ import { google } from "@ai-sdk/google";
 import { groq } from "@ai-sdk/groq";
 import type { LanguageModelV3 } from "@ai-sdk/provider";
 import { wrapLanguageModel } from "ai";
+import { scriptedModel, scriptedModelEnabled } from "./scripted-model";
 
 type Model = LanguageModelV3;
 
@@ -17,13 +18,15 @@ const hasGoogle = () => !!process.env.GOOGLE_GENERATIVE_AI_API_KEY;
 const hasGroq = () => !!process.env.GROQ_API_KEY;
 
 export function genieConfigured() {
-  return hasGoogle() || hasGroq();
+  return scriptedModelEnabled() || hasGoogle() || hasGroq();
 }
 
 /** Model id used for the last call, for the trace. */
 export type ModelInfo = { primary: string | null; fallback: string | null };
 
 export function genieModel(onFallback?: (error: unknown) => void): { model: Model; info: ModelInfo } {
+  // Tests without an API key (never in production): see scripted-model.ts.
+  if (scriptedModelEnabled()) return { model: scriptedModel(), info: { primary: "twiggy/scripted-test-model", fallback: null } };
   const primary = hasGoogle() ? (google(PRIMARY_ID) as Model) : null;
   const fallback = hasGroq() ? (groq(FALLBACK_ID) as Model) : null;
   const info = { primary: primary ? `google/${PRIMARY_ID}` : null, fallback: fallback ? `groq/${FALLBACK_ID}` : null };

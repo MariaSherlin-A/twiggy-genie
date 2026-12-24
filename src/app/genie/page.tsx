@@ -5,7 +5,14 @@ import { GenieChat } from "./chat";
 
 export default function GeniePage() {
   return (
-    <Suspense fallback={<p className="mx-auto w-full max-w-6xl px-4 py-6 text-neutral-500">Loading Genie…</p>}>
+    <Suspense
+      fallback={
+        <p role="status" className="flex flex-1 items-center justify-center gap-2 text-muted">
+          <span aria-hidden className="inline-block size-4 animate-spin rounded-full border-2 border-line-strong border-t-accent" />
+          Loading Genie…
+        </p>
+      }
+    >
       <GenieChat />
     </Suspense>
   );

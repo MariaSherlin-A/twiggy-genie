@@ -87,8 +87,8 @@ How to re-check: `npm test` (85 unit tests, which also run inside `npm run build
 | # | Rule | Status | Where / note |
 |---|---|---|---|
 | 8.1 | One-click demo personas | ✅ | Four test-login buttons on `/login` |
-| 8.2 | Friendly errors, never a blank page | ✅ | `error.tsx`, `global-error.tsx`, `not-found.tsx`; the chat shows errors inline |
-| 8.3 | Phone width, loading states | 🟡 | The layout stacks on phones and has basic loading text. Full design at G11/G12 |
+| 8.2 | Friendly errors, never a blank page | ✅ | `error.tsx`, `global-error.tsx`, `not-found.tsx`; the chat maps no-key, too-long, network and model errors to plain messages with Try again |
+| 8.3 | Phone width, loading states | ✅ | Night market design: on phones the side panel becomes a sheet behind a cart bar; spinners on tool calls, "thinking", profile, cart, login and persona switching. Checked at 390 px |
 | 8.4 | Incognito test of the full flow | ⏳ | G19 |
 | 8.5 | Health check, daily smoke test, fallback model, eval-user cleanup | 🟡 | Health check and fallback model done; `is_eval` is ready for cleanup. The cron and the Action come at G18 |
 
