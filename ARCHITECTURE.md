@@ -36,4 +36,24 @@ One Next.js app holds all three pieces, so there is one deployment and one datab
 
 ## Data model
 
-_Added in G3._
+Schema: [`db/schema.sql`](db/schema.sql). Neon Postgres, reached through the `@neondatabase/serverless` HTTP driver ([`src/lib/db.ts`](src/lib/db.ts), marked `server-only`).
+
+```mermaid
+erDiagram
+  restaurants ||--o{ dishes : serves
+  users ||--o{ api_tokens : "authenticates with"
+  users ||--o{ cart_items : has
+  dishes ||--o{ cart_items : in
+  users ||--o{ order_previews : requests
+  order_previews ||--o| orders : "confirmed as"
+  users ||--o{ orders : places
+  orders ||--|{ order_items : contains
+```
+
+- **Catalogue** (`restaurants`, `dishes`): seeded from `data/` with the original ids. `description` is stored as untrusted text. Allergens are a `text[]`, so the allergen guardrail is one `&&` overlap check.
+- **`users`** holds diet, allergens and the one delivery address. Eval-token users have no email or password.
+- **`api_tokens`** stores only a SHA-256 hash of each MCP bearer token.
+- **`cart_items`**: one cart per user. The one-restaurant rule is enforced in code.
+- **`order_previews`**: `preview_order` freezes the items, total and ETA, and returns the row id as the confirmation id. `place_order` accepts only an unused, unexpired preview that belongs to the same user. This is the confirmation guardrail.
+- **`orders`** and **`order_items`**: prices and names are copied at order time. The address is copied from the profile. Status is computed from `placed_at` and `eta_minutes`.
+

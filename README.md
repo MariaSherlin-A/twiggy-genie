@@ -34,10 +34,12 @@ git clone <this repo>
 cd twiggy-genie
 npm install
 cp .env.example .env.local   # fill in the values
+npm run db:migrate           # create tables (safe to re-run)
+npm run db:seed              # load data/ into Postgres (safe to re-run)
 npm run dev                  # http://localhost:3000
 ```
 
-Health check: `GET /api/health`.
+Health check: `GET /api/health` reports the database status and catalogue counts (503 if the database is unreachable).
 
 ## Getting a test token
 
@@ -62,3 +64,4 @@ See [`docs/G1-dataset-report.md`](docs/G1-dataset-report.md) for the dataset ana
 |---|---|---|
 | 22 Dec | Claude Code wrote a script to analyse the dataset: field values, label consistency, injected descriptions, and which intents are possible in which city. | Read every finding. Chose the rules for opening hours, totals and ETA myself (see design decisions). |
 | 24 Dec | Claude Code scaffolded the Next.js app and the health check. | Reviewed each file; removed the starter assets. |
+| 24 Dec | Claude Code drafted the Postgres schema, the migrate and seed scripts, and the database health check (G3). | Checked the seeded counts against the G1 report (120 restaurants, 3,000 dishes, 9 closed, allergen totals). |
