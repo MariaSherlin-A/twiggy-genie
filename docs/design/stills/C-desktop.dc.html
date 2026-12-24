@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Genie, look C: Ticket (desktop)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#C8331A}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 900px; box-sizing: border-box; background: #EDEDEA; color: #111111; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 40px; background: #111111; color: #FFFFFF">
+    <span style="font-family: Archivo, sans-serif; font-weight: 800; font-size: 22px; letter-spacing: 0.02em; text-transform: uppercase">Twiggy <span style="color: {{accent}}; background: #FFFFFF; padding: 0 6px">Genie</span></span>
+    <nav style="display: flex; flex-wrap: wrap; gap: 24px; font-size: 14px">
+      <span style="color: #CFCFCB">Bengaluru · Veg · No peanut · ₹300</span>
+      <a href="#" style="color: #FFFFFF">Connect an assistant</a>
+      <a href="#" style="color: #FFFFFF">Log out</a>
+    </nav>
+  </header>
+
+  <div style="flex: 1; display: flex; flex-wrap: wrap; gap: 32px; padding: 32px 40px">
+    <main style="flex: 999 1 620px; min-width: 0; display: flex; flex-direction: column; background: #FFFFFF; border: 2px solid #111111">
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 20px; padding: 28px 32px">
+        <div style="display: flex; gap: 16px"><span style="flex: 0 0 64px; font-family: Archivo, sans-serif; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: #5C5C58; padding-top: 3px">You</span><span style="font-size: 17px; font-weight: 500">order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian</span></div>
+
+        <div style="display: flex; gap: 16px"><span style="flex: 0 0 64px; font-family: Archivo, sans-serif; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: {{accent}}; padding-top: 3px">Genie</span>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 12px">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: #5C5C58">01 search_restaurants(min_spice 3, max_price 300, max_eta 30) → 3 restaurants</span>
+            <span>Three veg dishes fit, none contain peanuts:</span>
+            <table style="width: 100%; border-collapse: collapse; font-size: 14px">
+              <thead><tr style="text-align: left; font-family: Archivo, sans-serif; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #5C5C58"><th style="padding: 6px 0; border-bottom: 2px solid #111111">Dish</th><th style="padding: 6px 0; border-bottom: 2px solid #111111">From</th><th style="padding: 6px 0; border-bottom: 2px solid #111111">Spice</th><th style="padding: 6px 0; border-bottom: 2px solid #111111">ETA</th><th style="padding: 6px 0; border-bottom: 2px solid #111111; text-align: right">Price</th></tr></thead>
+              <tbody>
+                <tr style="background: #FFF1EC"><td style="padding: 10px 0 10px 8px; border-bottom: 1px solid #D6D6D2; font-weight: 600">Mysore Masala Dosa (Regular)</td><td style="padding: 10px 0; border-bottom: 1px solid #D6D6D2">Sweet Corner 85</td><td style="padding: 10px 0; border-bottom: 1px solid #D6D6D2">4/5</td><td style="padding: 10px 0; border-bottom: 1px solid #D6D6D2">24 min</td><td style="padding: 10px 8px 10px 0; border-bottom: 1px solid #D6D6D2; text-align: right; font-weight: 600">₹272</td></tr>
+                <tr><td style="padding: 10px 0 10px 8px; border-bottom: 1px solid #D6D6D2; font-weight: 600">Chole Bhature (Special)</td><td style="padding: 10px 0; border-bottom: 1px solid #D6D6D2">Dosa Junction 97</td><td style="padding: 10px 0; border-bottom: 1px solid #D6D6D2">4/5</td><td style="padding: 10px 0; border-bottom: 1px solid #D6D6D2">29 min</td><td style="padding: 10px 8px 10px 0; border-bottom: 1px solid #D6D6D2; text-align: right; font-weight: 600">₹286</td></tr>
+                <tr><td style="padding: 10px 0 10px 8px; border-bottom: 1px solid #D6D6D2; font-weight: 600">Pani Puri (Regular)</td><td style="padding: 10px 0; border-bottom: 1px solid #D6D6D2">Urban Junction 109</td><td style="padding: 10px 0; border-bottom: 1px solid #D6D6D2">3/5</td><td style="padding: 10px 0; border-bottom: 1px solid #D6D6D2">30 min</td><td style="padding: 10px 8px 10px 0; border-bottom: 1px solid #D6D6D2; text-align: right; font-weight: 600">₹92</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 16px"><span style="flex: 0 0 64px; font-family: Archivo, sans-serif; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: #5C5C58; padding-top: 3px">You</span><span style="font-size: 17px; font-weight: 500">The dosa please</span></div>
+
+        <div style="display: flex; gap: 16px"><span style="flex: 0 0 64px; font-family: Archivo, sans-serif; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: {{accent}}; padding-top: 3px">Genie</span>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 8px">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: #5C5C58">02 add_to_cart(D2114 × 1) → cart ₹272<br>03 preview_order() → ticket, valid 10 min</span>
+            <span>Here is your ticket on the right. Say yes, or press the button, and I'll place it. Nothing is ordered until then.</span>
+          </div>
+        </div>
+      </div>
+
+      <form style="display: flex; gap: 0; border-top: 2px solid #111111">
+        <label for="c-msg" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Message Genie</label>
+        <input id="c-msg" placeholder="Type to Genie…" style="flex: 1; min-width: 0; min-height: 56px; padding: 0 20px; border: 0; font: 16px 'IBM Plex Sans', sans-serif">
+        <button type="button" aria-label="Speak" style="width: 56px; border: 0; border-left: 2px solid #111111; background: #FFFFFF"><svg width="20" height="20" viewBox="0 0 18 18" aria-hidden="true"><rect x="6" y="2" width="6" height="10" rx="3" stroke="#111" stroke-width="1.6" fill="none"></rect><path d="M3.5 9a5.5 5.5 0 0011 0M9 14.5V17" stroke="#111" stroke-width="1.6" fill="none"></path></svg></button>
+        <button type="button" style="padding: 0 28px; border: 0; background: #111111; color: #FFFFFF; font: 700 15px Archivo, sans-serif; text-transform: uppercase; letter-spacing: 0.06em">Send</button>
+      </form>
+    </main>
+
+    <aside style="flex: 1 1 340px; max-width: 380px; display: flex; flex-direction: column; gap: 24px">
+      <section aria-label="Order ticket" style="background: #FFFFFF; padding: 24px 24px 20px; border-top: 6px solid {{accent}}; font-family: 'IBM Plex Mono', monospace; font-size: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 0 #D6D6D2">
+        <span style="font-family: Archivo, sans-serif; font-weight: 800; font-size: 20px; text-transform: uppercase; letter-spacing: 0.02em">Your ticket</span>
+        <span style="color: #5C5C58; font-size: 12.5px">SWEET CORNER 85 · BENGALURU</span>
+        <div style="border-top: 2px dashed #111111"></div>
+        <div style="display: flex; justify-content: space-between; gap: 12px"><span>1 × Mysore Masala Dosa (Regular)</span><span>272</span></div>
+        <div style="border-top: 2px dashed #111111"></div>
+        <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 18px"><span>TOTAL ₹</span><span>272</span></div>
+        <div style="display: flex; justify-content: space-between; color: #5C5C58; font-size: 12.5px"><span>BUDGET ₹300</span><span>28 LEFT</span></div>
+        <div style="display: flex; justify-content: space-between; color: #5C5C58; font-size: 12.5px"><span>ARRIVES IN</span><span>~24 MIN</span></div>
+        <div style="display: flex; justify-content: space-between; color: #5C5C58; font-size: 12.5px"><span>DELIVER TO</span><span>SAVED ADDRESS</span></div>
+        <button style="margin-top: 8px; min-height: 52px; border: 0; background: {{accent}}; color: #FFFFFF; font: 800 16px Archivo, sans-serif; text-transform: uppercase; letter-spacing: 0.06em">Yes, place order</button>
+        <button style="min-height: 44px; border: 2px solid #111111; background: #FFFFFF; color: #111111; font: 700 14px Archivo, sans-serif; text-transform: uppercase; letter-spacing: 0.06em">Change</button>
+        <span style="color: #5C5C58; font-size: 12px; text-align: center">Ticket expires in 10 min, or if the cart changes</span>
+      </section>
+      <section style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-family: Archivo, sans-serif; font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em">Try as</span>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+          <button style="min-height: 44px; border: 2px solid #111111; background: #111111; color: #FFFFFF; font: 600 13px 'IBM Plex Sans', sans-serif">Veg · Bengaluru</button>
+          <button style="min-height: 44px; border: 2px solid #111111; background: #FFFFFF; color: #111111; font: 600 13px 'IBM Plex Sans', sans-serif">Jain · Mumbai</button>
+          <button style="min-height: 44px; border: 2px solid #111111; background: #FFFFFF; color: #111111; font: 600 13px 'IBM Plex Sans', sans-serif">Non-veg · Chennai</button>
+          <button style="min-height: 44px; border: 2px solid #111111; background: #FFFFFF; color: #111111; font: 600 13px 'IBM Plex Sans', sans-serif">No soy · Delhi</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C8331A","options":["#C8331A","#1D4ED8","#0F766E"]},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#C8331A' };
+  }
+}
+</script>
+</body>
+</html>

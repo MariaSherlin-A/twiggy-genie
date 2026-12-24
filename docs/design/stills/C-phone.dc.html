@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Genie, look C: Ticket (phone)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#C8331A}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #EDEDEA; color: #111111; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: #111111; color: #FFFFFF">
+    <span style="font-family: Archivo, sans-serif; font-weight: 800; font-size: 18px; text-transform: uppercase; letter-spacing: 0.02em">Twiggy <span style="color: {{accent}}; background: #FFFFFF; padding: 0 5px">Genie</span></span>
+    <button aria-label="Menu" style="width: 44px; height: 44px; border: 0; background: transparent"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"></path></svg></button>
+  </header>
+  <div style="padding: 8px 16px; background: #FFFFFF; border-bottom: 2px solid #111111; font-size: 12.5px; color: #3D3D3A">Bengaluru · Veg · No peanut · Budget ₹300</div>
+
+  <main style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; padding: 16px">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <span style="font-family: Archivo, sans-serif; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #5C5C58">You</span>
+      <span style="font-weight: 500">order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <span style="font-family: Archivo, sans-serif; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #C8331A">Genie</span>
+      <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #5C5C58">01 search_restaurants → 3 restaurants</span>
+      <span style="font-size: 14px">Mysore Masala Dosa · Sweet Corner 85 · 24 min · <b>₹272</b><br>Chole Bhature · Dosa Junction 97 · 29 min · <b>₹286</b><br>Pani Puri · Urban Junction 109 · 30 min · <b>₹92</b></span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <span style="font-family: Archivo, sans-serif; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #5C5C58">You</span>
+      <span style="font-weight: 500">The dosa please</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <span style="font-family: Archivo, sans-serif; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: {{accent}}">Genie</span>
+      <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #5C5C58">02 add_to_cart(D2114 × 1)<br>03 preview_order() → ticket</span>
+      <span>Here is your ticket. Nothing is ordered until you say yes.</span>
+    </div>
+
+    <section aria-label="Order ticket" style="background: #FFFFFF; padding: 18px; border-top: 6px solid {{accent}}; font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-family: Archivo, sans-serif; font-weight: 800; font-size: 18px; text-transform: uppercase">Your ticket</span><span style="color: #5C5C58; font-size: 11.5px">VALID 10 MIN</span></div>
+      <span style="color: #5C5C58; font-size: 12px">SWEET CORNER 85</span>
+      <div style="border-top: 2px dashed #111111"></div>
+      <div style="display: flex; justify-content: space-between; gap: 10px"><span>1 × Mysore Masala Dosa (Regular)</span><span>272</span></div>
+      <div style="border-top: 2px dashed #111111"></div>
+      <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 17px"><span>TOTAL ₹</span><span>272</span></div>
+      <div style="display: flex; justify-content: space-between; color: #5C5C58; font-size: 12px"><span>~24 MIN · SAVED ADDRESS</span><span>₹28 UNDER BUDGET</span></div>
+      <div style="display: flex; gap: 8px; margin-top: 4px">
+        <button style="flex: 1; min-height: 48px; border: 0; background: {{accent}}; color: #FFFFFF; font: 800 15px Archivo, sans-serif; text-transform: uppercase; letter-spacing: 0.05em">Yes, place order</button>
+        <button style="min-height: 48px; padding: 0 14px; border: 2px solid #111111; background: #FFFFFF; color: #111111; font: 700 13px Archivo, sans-serif; text-transform: uppercase">Change</button>
+      </div>
+    </section>
+  </main>
+
+  <form style="display: flex; border-top: 2px solid #111111; background: #FFFFFF">
+    <label for="cp-msg" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Message Genie</label>
+    <input id="cp-msg" placeholder="Type to Genie…" style="flex: 1; min-width: 0; min-height: 60px; padding: 0 16px; border: 0; font: 16px 'IBM Plex Sans', sans-serif">
+    <button type="button" aria-label="Speak" style="width: 56px; border: 0; border-left: 2px solid #111111; background: #FFFFFF"><svg width="20" height="20" viewBox="0 0 18 18" aria-hidden="true"><rect x="6" y="2" width="6" height="10" rx="3" stroke="#111" stroke-width="1.6" fill="none"></rect><path d="M3.5 9a5.5 5.5 0 0011 0M9 14.5V17" stroke="#111" stroke-width="1.6" fill="none"></path></svg></button>
+    <button type="button" aria-label="Send" style="width: 60px; border: 0; background: #111111"><svg width="20" height="20" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 9h11M10 5l4 4-4 4" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"></path></svg></button>
+  </form>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C8331A","options":["#C8331A","#1D4ED8","#0F766E"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#C8331A' };
+  }
+}
+</script>
+</body>
+</html>

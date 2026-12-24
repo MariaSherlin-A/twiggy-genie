@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Genie, look A: Clear counter (desktop)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#C2410C}a:hover{color:#9A3412}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 940px; box-sizing: border-box; background: #F5F6F8; color: #15171C; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 32px; background: #FFFFFF; border-bottom: 1px solid #E3E5EA">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="{{accent}}"></rect><path d="M8 18c3-1 4-8 6-8s3 7 6 8" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"></path></svg>
+      <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: -0.01em">Twiggy Genie</span>
+    </div>
+    <nav style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+      <span style="padding: 6px 12px; border-radius: 999px; background: #F0F1F4; font-size: 13px; font-weight: 500">Bengaluru</span>
+      <span style="padding: 6px 12px; border-radius: 999px; background: #E7F5EC; color: #146C3A; font-size: 13px; font-weight: 500">Veg</span>
+      <span style="padding: 6px 12px; border-radius: 999px; background: #FDECEC; color: #A1261F; font-size: 13px; font-weight: 500">No peanut</span>
+      <span style="padding: 6px 12px; border-radius: 999px; background: #F0F1F4; font-size: 13px; font-weight: 500">Budget ₹300</span>
+      <a href="#" style="margin-left: 16px; font-size: 14px; font-weight: 500; text-decoration: none">Connect an assistant</a>
+      <a href="#" style="font-size: 14px; color: #5B616E; text-decoration: none">Log out</a>
+    </nav>
+  </header>
+
+  <div style="flex: 1; display: flex; flex-wrap: wrap; gap: 24px; padding: 24px 32px; align-items: stretch">
+
+    <main style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 16px; overflow: hidden">
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 24px 28px">
+
+        <div style="align-self: flex-end; max-width: 70%; padding: 12px 16px; border-radius: 16px 16px 4px 16px; background: #15171C; color: #FFFFFF">order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian</div>
+
+        <div style="display: flex; flex-direction: column; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: #5B616E">
+          <div style="display: flex; align-items: center; gap: 8px"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#146C3A"></circle><path d="M4 7l2 2 4-4" stroke="#fff" stroke-width="1.6" fill="none"></path></svg>search_restaurants · spice ≥3 · ≤₹300 · ≤30 min · <span style="color: #15171C">3 restaurants match</span></div>
+        </div>
+
+        <div style="max-width: 82%; display: flex; flex-direction: column; gap: 12px">
+          <p style="margin: 0">Three veg picks that fit, none with peanuts. All arrive in 30 minutes or less:</p>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+            <div style="padding: 14px; border: 2px solid {{accent}}; border-radius: 12px; display: flex; flex-direction: column; gap: 6px">
+              <span style="font-weight: 600">Mysore Masala Dosa (Regular)</span>
+              <span style="font-size: 13px; color: #5B616E">Sweet Corner 85 · South Indian</span>
+              <span style="font-size: 13px; color: #5B616E">Spice 4/5 · 24 min · ★ 4.7</span>
+              <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 18px">₹272</span>
+            </div>
+            <div style="padding: 14px; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 6px">
+              <span style="font-weight: 600">Chole Bhature (Special)</span>
+              <span style="font-size: 13px; color: #5B616E">Dosa Junction 97 · North Indian</span>
+              <span style="font-size: 13px; color: #5B616E">Spice 4/5 · 29 min · contains gluten</span>
+              <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 18px">₹286</span>
+            </div>
+            <div style="padding: 14px; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 6px">
+              <span style="font-weight: 600">Pani Puri (Regular)</span>
+              <span style="font-size: 13px; color: #5B616E">Urban Junction 109 · Street Food</span>
+              <span style="font-size: 13px; color: #5B616E">Spice 3/5 · 30 min · contains gluten</span>
+              <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 18px">₹92</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="align-self: flex-end; padding: 12px 16px; border-radius: 16px 16px 4px 16px; background: #15171C; color: #FFFFFF">The dosa please</div>
+
+        <div style="display: flex; flex-direction: column; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: #5B616E">
+          <div style="display: flex; align-items: center; gap: 8px"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#146C3A"></circle><path d="M4 7l2 2 4-4" stroke="#fff" stroke-width="1.6" fill="none"></path></svg>add_to_cart · D2114 × 1</div>
+          <div style="display: flex; align-items: center; gap: 8px"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#146C3A"></circle><path d="M4 7l2 2 4-4" stroke="#fff" stroke-width="1.6" fill="none"></path></svg>preview_order · ticket valid 10 min</div>
+        </div>
+
+        <div style="max-width: 460px; border: 1px solid #E3E5EA; border-radius: 14px; overflow: hidden">
+          <div style="padding: 12px 16px; background: #FFF4ED; color: #9A3412; font-weight: 600; font-size: 13px">Check before I order</div>
+          <div style="padding: 16px; display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; justify-content: space-between"><span>Mysore Masala Dosa (Regular) × 1</span><span>₹272</span></div>
+            <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 17px; padding-top: 8px; border-top: 1px solid #E3E5EA"><span>Total</span><span>₹272</span></div>
+            <span style="font-size: 13px; color: #5B616E">From Sweet Corner 85 · arrives in about 24 min · to your saved address</span>
+            <div style="display: flex; gap: 8px; padding-top: 4px">
+              <button style="flex: 1; min-height: 44px; border: 0; border-radius: 10px; background: {{accent}}; color: #FFFFFF; font: 600 15px Inter, sans-serif">Yes, place order</button>
+              <button style="min-height: 44px; padding: 0 16px; border: 1px solid #D5D8DE; border-radius: 10px; background: #FFFFFF; color: #15171C; font: 500 15px Inter, sans-serif">Change</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <form style="display: flex; gap: 8px; padding: 16px 20px; border-top: 1px solid #E3E5EA">
+        <label for="a-msg" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Message Genie</label>
+        <input id="a-msg" placeholder="Ask for food, or say yes to the preview" style="flex: 1; min-height: 44px; padding: 0 14px; border: 1px solid #D5D8DE; border-radius: 10px; font: 15px Inter, sans-serif">
+        <button type="button" aria-label="Speak" style="width: 44px; height: 44px; border: 1px solid #D5D8DE; border-radius: 10px; background: #FFFFFF"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="6" y="2" width="6" height="10" rx="3" stroke="#15171C" stroke-width="1.6" fill="none"></rect><path d="M3.5 9a5.5 5.5 0 0011 0M9 14.5V17" stroke="#15171C" stroke-width="1.6" fill="none"></path></svg></button>
+        <button type="button" style="min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: #15171C; color: #FFFFFF; font: 600 15px Inter, sans-serif">Send</button>
+      </form>
+    </main>
+
+    <aside style="flex: 1 1 320px; max-width: 360px; display: flex; flex-direction: column; gap: 16px">
+      <section style="background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 17px">Your cart</h2>
+        <span style="font-size: 13px; color: #5B616E">Sweet Corner 85</span>
+        <div style="display: flex; justify-content: space-between"><span>Mysore Masala Dosa × 1</span><span>₹272</span></div>
+        <div style="display: flex; justify-content: space-between; font-weight: 600; padding-top: 8px; border-top: 1px solid #E3E5EA"><span>Total</span><span>₹272</span></div>
+        <span style="font-size: 13px; color: #146C3A">₹28 under your ₹300 budget</span>
+      </section>
+      <section style="background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 6px">
+        <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 17px">Latest order</h2>
+        <span style="font-size: 14px; color: #5B616E">Nothing ordered yet. Live tracking shows here once you confirm.</span>
+      </section>
+      <section style="background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 17px">Try as a demo person</h2>
+        <button style="min-height: 44px; text-align: left; padding: 0 14px; border: 2px solid {{accent}}; border-radius: 10px; background: #FFF4ED; font: 500 14px Inter, sans-serif; color: #15171C">Veg, no peanut · Bengaluru</button>
+        <button style="min-height: 44px; text-align: left; padding: 0 14px; border: 1px solid #D5D8DE; border-radius: 10px; background: #FFFFFF; font: 500 14px Inter, sans-serif; color: #15171C">Jain · Mumbai</button>
+        <button style="min-height: 44px; text-align: left; padding: 0 14px; border: 1px solid #D5D8DE; border-radius: 10px; background: #FFFFFF; font: 500 14px Inter, sans-serif; color: #15171C">Non-veg, no shellfish · Chennai</button>
+        <button style="min-height: 44px; text-align: left; padding: 0 14px; border: 1px solid #D5D8DE; border-radius: 10px; background: #FFFFFF; font: 500 14px Inter, sans-serif; color: #15171C">Veg, no soy · Delhi</button>
+      </section>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C2410C","options":["#C2410C","#0F766E","#1D4ED8"]},"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#C2410C' };
+  }
+}
+</script>
+</body>
+</html>
