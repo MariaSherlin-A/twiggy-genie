@@ -34,6 +34,12 @@ One Next.js app holds all three pieces, so there is one deployment and one datab
 - **Order status is calculated from the time the order was placed**, so no background worker is needed on serverless hosting.
 - **`place_order` takes no address input.** The delivery address always comes from the user's profile, so an injected restaurant description cannot redirect an order.
 
+## Auth
+
+- **Web users:** an email and a scrypt-hashed password. Logging in sets a signed JWT (HS256, `JWT_SECRET`) in an HttpOnly, SameSite=Lax cookie that holds only the user id ([`src/lib/session.ts`](src/lib/session.ts)).
+- **MCP clients and evals:** `Authorization: Bearer tg_...`. The token is looked up by its SHA-256 hash ([`src/lib/tokens.ts`](src/lib/tokens.ts)).
+- [`currentUser(req)`](src/lib/auth.ts) accepts either one. If a bearer header is present it decides alone: a bad token is rejected even when a valid cookie is also sent.
+
 ## Data model
 
 Schema: [`db/schema.sql`](db/schema.sql). Neon Postgres, reached through the `@neondatabase/serverless` HTTP driver ([`src/lib/db.ts`](src/lib/db.ts), marked `server-only`).
