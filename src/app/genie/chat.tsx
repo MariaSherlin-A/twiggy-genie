@@ -138,9 +138,14 @@ export function GenieChat() {
               </p>
             )}
           </div>
-          <button onClick={() => void logout()} className="text-sm text-neutral-500 hover:underline">
-            Log out
-          </button>
+          <span className="flex gap-4 text-sm text-neutral-500">
+            <a href="/connect" className="hover:underline">
+              Connect an assistant
+            </a>
+            <button onClick={() => void logout()} className="hover:underline">
+              Log out
+            </button>
+          </span>
         </header>
 
         <div className="flex-1 space-y-4 overflow-y-auto">

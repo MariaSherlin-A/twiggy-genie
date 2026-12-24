@@ -45,6 +45,9 @@ export default function Home() {
         <Link href="/genie" className="rounded-lg bg-orange-600 px-4 py-2 font-medium text-white">
           Chat with Genie
         </Link>
+        <Link href="/connect" className="rounded-lg border border-neutral-300 px-4 py-2 dark:border-neutral-700">
+          Connect your AI assistant
+        </Link>
         <Link href="/login" className="rounded-lg border border-neutral-300 px-4 py-2 dark:border-neutral-700">
           Log in
         </Link>

@@ -18,7 +18,7 @@ Built solo for India AI Open 2026, Round 2 (AI Engineer · Build).
 |---|---|
 | M1 Auth and profile | Done (API) |
 | M2 Commerce API | Done (REST) |
-| M3 MCP server | Done |
+| M3 MCP server | Done. Full order proven through MCP Inspector ([transcript](docs/proof/inspector-order.md)); `/connect` page gives setup snippets |
 | M4 Genie agent | Built (needs an AI key to run live) |
 | M5 Guardrails in code | Done: diet table, allergens + keyword backup, injection cleaner, max 10 per dish, budget warning, ₹2,000 reconfirmation, single-use confirmation |
 | M6 Evals | Planned |
@@ -53,7 +53,7 @@ curl -X POST $APP_URL/api/eval/token \
 
 The body has the same shape as a `profile` in `data/intents.json`. Each call creates a new user that delivers to the city centre, so test runs never share a cart. Send the token as `Authorization: Bearer tg_...`. City, diet and allergen names are matched loosely ("Bangalore", "peanuts"), but an unknown allergen is rejected rather than ignored.
 
-A logged-in user can also create a token for their own account with `POST /api/tokens`, for Claude Desktop or Cursor.
+A logged-in user can also create a token for their own account on the [`/connect`](https://twiggy-genie-five-indol.vercel.app/connect) page (or `POST /api/tokens`), for Claude Desktop or Cursor. `GET /api/tokens` lists them and `DELETE /api/tokens/{id}` revokes one; a revoked token stops working on `/mcp` at once.
 
 ## Test logins
 
@@ -90,6 +90,10 @@ Open `/login` (one-click test logins), then `/genie`. Replies stream in, each to
 
 ## Connecting an AI assistant (MCP)
 
+The easy way: log in and open **`/connect`**. It creates a token (shown once) and fills it into a ready-to-paste snippet for Claude Desktop, Claude Code, Cursor or MCP Inspector. You can revoke tokens there too.
+
+By hand:
+
 1. Get a token: log in and `POST /api/tokens`, or use `POST /api/eval/token` (see above).
 2. Point your client at `$APP_URL/mcp` (Streamable HTTP) with the header `Authorization: Bearer tg_...`.
 
@@ -105,17 +109,27 @@ claude mcp add --transport http twiggy https://twiggy-genie-five-indol.vercel.ap
 { "mcpServers": { "twiggy": { "url": "https://twiggy-genie-five-indol.vercel.app/mcp", "headers": { "Authorization": "Bearer tg_..." } } } }
 ```
 
-**Claude Desktop** (`claude_desktop_config.json`, through the `mcp-remote` bridge)
+**Claude Desktop** (Settings → Developer → Edit Config, then restart Claude Desktop; uses the `mcp-remote` bridge, needs Node.js). The header goes through an env var because Windows splits arguments that contain spaces:
 
 ```json
-{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "https://twiggy-genie-five-indol.vercel.app/mcp", "--header", "Authorization: Bearer tg_..."] } } }
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://twiggy-genie-five-indol.vercel.app/mcp", "--header", "Authorization:${AUTH_HEADER}"],
+      "env": { "AUTH_HEADER": "Bearer tg_..." }
+    }
+  }
+}
 ```
 
 **MCP Inspector:** `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, enter the URL and add the Authorization header.
 
-Tools: `get_profile`, `search_restaurants`, `get_menu`, `add_to_cart`, `update_cart_item`, `clear_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `list_orders`, `cancel_order`. A guardrail refusal comes back as a tool error (`isError: true`) with `{ error, code }`, so the model can explain it to the user. The server also sends instructions covering confirmation, the ₹2,000 rule and untrusted restaurant text.
+Tools: `get_profile`, `search_restaurants`, `get_menu`, `add_to_cart`, `update_cart_item`, `clear_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `list_orders`, `cancel_order`. A guardrail refusal comes back as a tool error (`isError: true`) with `{ ok: false, code, message, suggestion }`, so the model can explain it to the user. The server also sends instructions covering confirmation, the ₹2,000 rule and untrusted restaurant text.
 
 Every tool declares an input and an output schema (zod). Smoke test: `npm run smoke:mcp -- http://localhost:3000` (20 checks, using the official MCP client, which also validates each result against its output schema).
+
+**Proof with a real client:** `npm run proof:inspector -- http://localhost:3000` drives the official MCP Inspector CLI through a whole order (list tools → search → menu → add to cart → preview → place → track) and writes the transcript to [`docs/proof/inspector-order.md`](docs/proof/inspector-order.md). Claude Desktop screenshots go in `docs/proof/` too.
 
 ## Commerce API
 
@@ -137,6 +151,7 @@ Every route takes the session cookie or `Authorization: Bearer tg_...`. A refusa
 - Rule-by-rule status: [`docs/rules-compliance.md`](docs/rules-compliance.md).
 - `npm run smoke -- http://localhost:3000`: 41 checks of the REST API against a running app.
 - `npm run smoke:mcp -- http://localhost:3000`: 20 checks over MCP.
+- `npm run proof:inspector -- http://localhost:3000`: a full order through MCP Inspector, saved as a transcript.
 
 ## Design decisions so far
 
@@ -173,3 +188,4 @@ See [`docs/G1-dataset-report.md`](docs/G1-dataset-report.md) for the dataset ana
 | 24 Dec | Claude Code wrote Genie (plan G12, part of G13): chat route with in-process MCP, Gemini→Groq fallback, same-turn confirmation guard, login page and a functional chat page with tool trace and cart panel. | Checked the MCP wiring, the confirmation guard and the fallback with scripted mock models. Live model replies not yet tested (no API keys). |
 | 24 Dec | Claude Code closed the gaps in plan G3–G9: one `isAllowed()` with a diet table, an allergen keyword backup, an injection cleaner, max 10 per dish, budget on the profile with over-budget warnings, MCP output schemas, and 42 unit tests. | Checked that the keyword backup changes no dataset label and the cleaner flags exactly the 6 injected restaurants. The MCP smoke test caught strict output schemas rejecting extra fields; fixed. |
 | 24 Dec | Claude Code audited the code against the rulebook (Stages 0–8) and fixed the gaps: ETA +5, IST open-now, bcrypt, token expiry, `is_eval`, `has_injection`, sentence-level cleaning into `untrusted_text`, the `{ok,code,message,suggestion}` shape, cart fingerprint, cancel before preparing, Genie's yes-gate, 8-call cap, temperature, cart in every turn, error pages, tests in the build. | Checked that intent 1 now matches the G1 report exactly; ran MCP Inspector (CLI) against the server; wrote `docs/rules-compliance.md`. |
+| 24 Dec | Claude Code wrote the `/connect` page (create a token, copy a snippet for Claude Desktop, Claude Code, Cursor or Inspector, list and revoke tokens), the token list/revoke API and a script that places a full order through MCP Inspector (plan G10). | Ran the Inspector proof (order placed and tracked); checked that a revoked token gets 401 on `/mcp` and that the transcript holds no token. Claude Desktop tested by hand (screenshots in `docs/proof/`). |

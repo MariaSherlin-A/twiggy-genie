@@ -12,7 +12,8 @@
     "db:seed-users": "node --env-file=.env.local scripts/db-seed-users.mjs",
     "smoke": "node --env-file-if-exists=.env.local scripts/smoke-commerce.mjs",
     "smoke:mcp": "node --env-file-if-exists=.env.local scripts/smoke-mcp.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "proof:inspector": "node --env-file-if-exists=.env.local scripts/proof-inspector.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.156",

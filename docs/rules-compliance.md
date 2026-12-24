@@ -55,7 +55,7 @@ How to re-check: `npm test` (85 unit tests, which also run inside `npm run build
 | 4.2 | Tools never crash: `{ok:false, code, message, suggestion}` | ✅ | `refusalJSON` in `errors.ts`; unexpected errors become `code: "internal"`. REST errors use the same shape |
 | 4.3 | Ticket row: user + cart fingerprint + total + 10-min expiry + single use | ✅ | `order_previews.cart_fingerprint`; `placeOrder` checks all five |
 | 4.4 | Tool descriptions written for any AI | ✅ | Server `instructions` plus each tool's description |
-| 4.5 | Test in MCP Inspector + Claude Desktop before Genie | 🟡 | MCP Inspector (CLI) passed: 12 tools listed, `get_menu R001` returned 25 dishes. **Claude Desktop is still to do (you)** |
+| 4.5 | Test in MCP Inspector + Claude Desktop before Genie | 🟡 | MCP Inspector (CLI): a full order placed and tracked, transcript in `docs/proof/inspector-order.md` (`npm run proof:inspector`). `/connect` gives the Claude Desktop config. **Claude Desktop screenshots still to do (you)** |
 
 ## Stage 5: Safety locks
 

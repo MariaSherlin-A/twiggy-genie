@@ -27,3 +27,27 @@ export async function tokenUserId(token: string): Promise<string | null> {
                            AND (expires_at IS NULL OR expires_at > now())`;
   return rows.length ? (rows[0].user_id as string) : null;
 }
+
+/** A token's public id: the first 12 hex characters of its hash (not the token). */
+const publicId = (hash: string) => hash.slice(0, 12);
+
+export async function listTokens(userId: string) {
+  const rows = await sql`SELECT token_hash, label, created_at, expires_at, revoked_at FROM api_tokens
+                         WHERE user_id = ${userId} ORDER BY created_at DESC LIMIT 50`;
+  return rows.map((r) => ({
+    id: publicId(r.token_hash as string),
+    label: r.label as string | null,
+    created_at: new Date(r.created_at).toISOString(),
+    expires_at: r.expires_at ? new Date(r.expires_at).toISOString() : null,
+    revoked: r.revoked_at !== null,
+  }));
+}
+
+/** Revoke one of the user's own tokens by public id. True if one was revoked. */
+export async function revokeToken(userId: string, id: string): Promise<boolean> {
+  if (!/^[0-9a-f]{12}$/.test(id)) return false;
+  const rows = await sql`UPDATE api_tokens SET revoked_at = now()
+                         WHERE user_id = ${userId} AND left(token_hash, 12) = ${id} AND revoked_at IS NULL
+                         RETURNING 1`;
+  return rows.length > 0;
+}
