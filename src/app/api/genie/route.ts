@@ -8,7 +8,16 @@ import { convertToModelMessages, stepCountIs, streamText, type ToolSet, type UIM
 import { currentUser } from "@/lib/auth";
 import { genieConfigured, genieModel } from "@/lib/genie/model";
 import { geniePrompt } from "@/lib/genie/prompt";
-import { askedClarifyingLastTurn, currentPreviewId, isYes, lastUserText } from "@/lib/genie/turn";
+import { buildVocabulary, orderStep, planTurn } from "@/lib/genie/checklist";
+import {
+  askedClarifyingLastTurn,
+  currentPreviewId,
+  isYes,
+  lastReplyHadOptions,
+  lastUserText,
+  placedSinceLastPreview,
+} from "@/lib/genie/turn";
+import { catalogue } from "@/lib/commerce/catalogue";
 import { viewCart } from "@/lib/commerce/cart";
 import { refusalJSON, type CommerceErrorCode } from "@/lib/commerce/errors";
 import { jsonError } from "@/lib/http";
@@ -21,6 +30,19 @@ const MAX_BODY_BYTES = 200_000;
 const MAX_TOOL_CALLS = 8; // rule 6.4: per user message
 const MAX_STEPS = MAX_TOOL_CALLS + 1; // room for the final answer
 const TEMPERATURE = 0.2; // rule 6.4: low randomness
+
+// Catalogue words used by the checklist to tell real requests from vague ones.
+let vocabulary: Promise<Set<string>> | undefined;
+function foodVocabulary() {
+  vocabulary ??= catalogue().then((c) =>
+    buildVocabulary(
+      [...c.restaurants.values()].map((r) => r.cuisine),
+      [...c.dishes.values()].map((d) => d.name),
+    ),
+  );
+  vocabulary.catch(() => (vocabulary = undefined));
+  return vocabulary;
+}
 
 const refusal = (code: CommerceErrorCode, message: string) => ({
   isError: true,
@@ -95,11 +117,24 @@ export async function POST(req: Request) {
   };
 
   try {
-    const tools = guardTools(await mcp.tools(), {
-      previewId: currentPreviewId(messages),
-      userSaidYes: isYes(lastUserText(messages)),
-    });
+    const previewId = currentPreviewId(messages);
+    const text = lastUserText(messages);
+    const saidYes = isYes(text);
+    const tools = guardTools(await mcp.tools(), { previewId, userSaidYes: saidYes });
     const cart = await viewCart(user); // rule 6.3: the live cart, every turn
+    const askedLastTurn = askedClarifyingLastTurn(messages);
+
+    // Rules 6.1 and 6.2: the order step and the ask-or-act decision, in code.
+    const plan = planTurn({
+      text,
+      saidYes,
+      cart: cart.items,
+      previewId,
+      askedLastTurn,
+      lastReplyHadOptions: lastReplyHadOptions(messages),
+      vocabulary: await foodVocabulary(),
+    });
+    const step = orderStep(cart.items, previewId, placedSinceLastPreview(messages));
     let usedFallback = false;
     const { model, info } = genieModel((e) => {
       usedFallback = true;
@@ -108,11 +143,18 @@ export async function POST(req: Request) {
 
     const result = streamText({
       model,
-      system: geniePrompt(user, { cart, askedClarifyingLastTurn: askedClarifyingLastTurn(messages) }),
+      system: geniePrompt(user, { cart, askedClarifyingLastTurn: askedLastTurn, plan, step }),
       temperature: TEMPERATURE,
       messages: await convertToModelMessages(messages, { ignoreIncompleteToolCalls: true }),
       tools,
-      stopWhen: stepCountIs(MAX_STEPS),
+      // "ask" → no tools: the reply can only be the one question.
+      // "confirm" → only what placing and tracking need.
+      ...(plan.mode === "ask"
+        ? { toolChoice: "none" as const }
+        : plan.kind === "confirm"
+          ? { activeTools: ["place_order", "view_cart", "track_order"] }
+          : {}),
+      stopWhen: stepCountIs(plan.mode === "ask" ? 1 : MAX_STEPS),
       abortSignal: req.signal,
       onFinish: close,
       onAbort: close,

@@ -72,8 +72,8 @@ How to re-check: `npm test` (85 unit tests, which also run inside `npm run build
 
 | # | Rule | Status | Where / note |
 |---|---|---|---|
-| 6.1 | Order steps in code; `place_order` only after "previewed" and a yes | ✅ | `src/lib/genie/turn.ts` + the guard in `/api/genie`. The id must match the current preview, the last user message must be a yes (yes / haan / confirm / ok…), and the preview can't be in the same turn |
-| 6.2 | Ask-or-act: one question if unclear; never two in a row | 🟡 | The checklist is in the prompt; code detects a question-only last reply and forbids a second one. Not yet tested with a live model (no API key) |
+| 6.1 | Order steps in code; `place_order` only after "previewed" and a yes | ✅ | `orderStep()` in `checklist.ts` tracks browsing → cart → previewed → placed and goes into every prompt. The guard in `/api/genie` refuses `place_order` unless the id matches the current preview, the last message is a yes and the preview wasn't in the same turn. After a yes, only place/view-cart/track tools are offered |
+| 6.2 | Ask-or-act: one question if unclear; never two in a row | ✅ (code) / 🟡 (live model) | `planTurn()` decides ask or act in code and resolves cart references. On "ask" the route turns tools off, so the reply can only be a question; after a question the plan is always "act". Matches the dataset on all 40 intents (unit test); 13 scenario checks pass with the scripted model. Live-model run waits on an API key |
 | 6.3 | Every turn: diet, allergens, budget, city **and current cart** | ✅ | The system prompt is rebuilt each request with the profile and the live cart |
 | 6.4 | Max 8 tool calls per message; temperature 0–0.2 | ✅ | Code-enforced 8-call cap; temperature 0.2 |
 | 6.5 | Backup model | ✅ | Gemini → Groq fallback, tested with mock models |

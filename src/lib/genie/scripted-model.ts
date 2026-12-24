@@ -75,6 +75,12 @@ export function nextStep(prompt: LanguageModelV3Prompt): Step {
   const refusal = lastInTurn && !lastInTurn.ok ? String(lastInTurn.data.message ?? "That didn't work.") : null;
   if (refusal) return say(`I couldn't do that: ${refusal}`);
 
+  // Follow the code checklist from the system prompt (see checklist.ts).
+  const system = prompt.find((m) => m.role === "system");
+  const checklist = system && typeof system.content === "string" ? system.content.split("Checklist for this turn (decided in code):")[1] ?? "" : "";
+  const followed = followChecklist(checklist, turn);
+  if (followed) return followed;
+
   // "yes" to the preview → place the order.
   if (isYes(lastUser)) {
     const placed = last(turn, "place_order");
@@ -145,8 +151,15 @@ export function scriptedModel(): LanguageModelV3 {
     async doGenerate() {
       throw new Error("scripted model supports streaming only");
     },
-    async doStream({ prompt }) {
-      const step = nextStep(prompt);
+    async doStream({ prompt, toolChoice, tools }) {
+      let step = nextStep(prompt);
+      // Behave like a real model: no tool calls when tools are off or not offered.
+      const offered = new Set((tools ?? []).map((t) => t.name));
+      if (step.call && (toolChoice?.type === "none" || !offered.has(step.call.name))) {
+        if (process.env.GENIE_TEST_LOG) console.log(`scripted: tool ${step.call.name} blocked (toolChoice ${toolChoice?.type}, offered ${[...offered].join(",")})`);
+        step = { text: "(tools are off for this reply)" };
+      }
+      if (process.env.GENIE_TEST_LOG) console.log(`scripted: toolChoice=${toolChoice?.type ?? "auto"} tools=${offered.size}`);
       const parts: LanguageModelV3StreamPart[] = [{ type: "stream-start", warnings: [] }];
       if (step.call) {
         parts.push({ type: "tool-call", toolCallId: `call_${Math.random().toString(36).slice(2, 10)}`, toolName: step.call.name, input: JSON.stringify(step.call.input) });
@@ -169,4 +182,44 @@ export function scriptedModel(): LanguageModelV3 {
       return { stream };
     },
   };
+}
+
+/** Act on the checklist's note the way a well-behaved model would. */
+function followChecklist(note: string, turn: Result[]): Step | null {
+  if (!note) return null;
+  if (note.includes("ASK ONE QUESTION")) {
+    const which = /which of (.+)\?/.exec(note);
+    if (which) return say(`Which one do you mean: ${which[1].split(" / ").join(" or ")}?`);
+    if (note.includes("cart is empty")) return say("Happy to! Which dish would you like two of, and from which restaurant?");
+    return say("Sure! What are you in the mood for: South Indian, North Indian, or something spicy under your budget?");
+  }
+  const set = /Set .+? \((D\d{4})\) to quantity (\d+)/.exec(note);
+  const remove = /Remove .+? \((D\d{4})\): call update_cart_item/.exec(note);
+  if (set || remove) {
+    if (!last(turn, "update_cart_item")) return call("update_cart_item", { dish_id: (set ?? remove)![1], quantity: set ? Number(set[2]) : 0 });
+    if (!last(turn, "preview_order")) return call("preview_order");
+    return say("Updated. Here's the new preview; say yes to place it.");
+  }
+  const swap = /Swap (.+?) \((D\d{4})\) for "(.+?)"/.exec(note);
+  const swapOpen = /wants to swap (.+?) \((D\d{4})\) but didn't say/.exec(note);
+  if (swap || swapOpen) {
+    const cart = last(turn, "view_cart");
+    if (!cart) return call("view_cart");
+    const menu = last(turn, "get_menu");
+    const restaurant = (cart.data.restaurant as { id?: string } | null)?.id;
+    if (!menu) return call("get_menu", { restaurant_id: restaurant });
+    const oldId = (swap ?? swapOpen)![2];
+    const dishes = ((menu.data.dishes as { id: string; name: string; price: number; safe_for_you?: boolean }[]) ?? []).filter((d) => d.safe_for_you !== false && d.id !== oldId);
+    if (swapOpen) return say(`What would you like instead? From the same place: ${dishes.slice(0, 3).map((d) => `${d.name} (₹${d.price})`).join(", ")}.`);
+    const want = swap![3].toLowerCase();
+    const pick = dishes.find((d) => d.name.toLowerCase().includes(want));
+    if (!pick) return say(`I couldn't find "${swap![3]}" there. Options: ${dishes.slice(0, 3).map((d) => d.name).join(", ")}.`);
+    const qty = ((cart.data.items as { dish_id: string; quantity: number }[]) ?? []).find((i) => i.dish_id === oldId)?.quantity ?? 1;
+    if (!last(turn, "update_cart_item")) return call("update_cart_item", { dish_id: oldId, quantity: 0 });
+    if (!last(turn, "add_to_cart")) return call("add_to_cart", { dish_id: pick.id, quantity: qty });
+    if (!last(turn, "preview_order")) return call("preview_order");
+    return say(`Swapped for ${pick.name}. Here's the new preview; say yes to place it.`);
+  }
+  if (note.includes("there is no current order preview")) return say("There's no order preview to confirm yet. What would you like to eat?");
+  return null;
 }

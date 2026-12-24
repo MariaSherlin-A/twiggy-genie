@@ -3,10 +3,13 @@
 import "server-only";
 import { INSTRUCTIONS } from "@/lib/mcp/server";
 import type { User } from "@/lib/users";
+import { planForPrompt, type OrderStep, type Plan } from "./checklist";
 
 type TurnContext = {
   cart: { restaurant: { name: string } | null; items: { dish_id: string; name: string; quantity: number; price: number }[]; total: number };
   askedClarifyingLastTurn: boolean;
+  plan?: Plan;
+  step?: OrderStep;
 };
 
 function cartLine(cart: TurnContext["cart"]) {
@@ -47,5 +50,5 @@ How to work:
     turn.askedClarifyingLastTurn
       ? "\n\nYou asked a clarifying question in your last reply. Do NOT ask another one now: act on the most reasonable reading of the answer, or offer 2-3 concrete safe options to pick from."
       : ""
-  }`;
+  }${turn.plan && turn.step ? "\n\n" + planForPrompt(turn.plan, turn.step) : ""}`;
 }

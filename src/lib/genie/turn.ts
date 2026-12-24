@@ -61,3 +61,25 @@ export function askedClarifyingLastTurn(messages: UIMessage[]): boolean {
   const text = lastAssistant.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ").trim();
   return !usedTools && text.endsWith("?");
 }
+
+/** Did Genie's last reply list numbered options ("1. … 2. …")? Then "2" picks one. */
+export function lastReplyHadOptions(messages: UIMessage[]): boolean {
+  const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+  const text = lastAssistant?.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n") ?? "";
+  return /(^|\n)\s*1[.)]\s.+\n\s*2[.)]\s/.test(text);
+}
+
+/** Has an order been placed since the conversation's last preview? */
+export function placedSinceLastPreview(messages: UIMessage[]): boolean {
+  let placed = false;
+  for (const m of messages) {
+    if (m.role !== "assistant") continue;
+    for (const p of m.parts as ToolPart[]) {
+      const r = toolResult(p);
+      if (!r || !r.ok) continue;
+      if (r.name === "place_order") placed = true;
+      else if (r.name === "preview_order" || CART_CHANGES.has(r.name)) placed = false;
+    }
+  }
+  return placed;
+}

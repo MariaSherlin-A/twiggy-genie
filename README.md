@@ -89,9 +89,15 @@ Open `/login` and pick a demo person (one click), then chat at `/genie`. The des
 - **Same tools as outside assistants:** Genie connects to the same MCP server in-process, through an in-memory transport, so its tools and guardrails are identical to `/mcp`.
 - **Models:** Gemini (`gemini-flash-latest`) first, falling back to Groq (`openai/gpt-oss-120b`) if Gemini fails to start a reply. Set `GOOGLE_GENERATIVE_AI_API_KEY` and/or `GROQ_API_KEY`; either one alone works. You can override the models with `GENIE_PRIMARY_MODEL` / `GENIE_FALLBACK_MODEL`.
 - **Order steps in code (rule 6.1):** in the chat, `place_order` runs only if the conversation's latest preview is still current, its confirmation id is the one being placed, the user's last message is a yes (yes / haan / confirm / ok) and the preview didn't happen in the same turn.
-- **Ask or act (rule 6.2):** one clarifying question when the dish, quantity or restaurant is unclear, and never two in a row; code detects a question-only last reply.
+- **Genie's brain: a turn checklist in code (rules 6.1, 6.2):** before each reply, [`checklist.ts`](src/lib/genie/checklist.ts) reads the message, the live cart and the order step (browsing → cart → previewed → placed) and decides:
+  - **Ask:** the dish, quantity or item is unclear ("something nice"; "make it two" with an empty cart; "make it two" with two items in the cart). The route turns tools off for that reply, so Genie can only ask its one question.
+  - **Act:** references are resolved first, so "make it two", "one more naan", "remove the naan" and "swap the paneer (for dal)" become exact instructions with the dish id ("set D2114 to 2, then preview again").
+  - **Yes:** with a current preview, only `place_order`, `view_cart` and `track_order` are offered. Without a preview, nothing is placed.
+  - **Never two questions in a row:** after a clarifying question the plan is always "act".
+  It handles Hinglish numbers and phrases (do, teen, ek aur, hatao, ki jagah). It makes the dataset's ask-or-act call correctly on all 40 intents (unit-tested).
 - **Every turn (rules 6.3, 6.4):** the prompt is rebuilt with the profile and the live cart; at most 8 tool calls per message; temperature 0.2.
 - **AI SDK 6** is used rather than 7, because 7 needs Node 22.
+- **Scenario check:** `npm run genie:scenarios -- http://localhost:3000` runs the G13 conversations through `/api/genie` with fresh eval users: "make it two" on an empty cart, "something nice" then an answer, order → "make it two" → yes, "swap the paneer" with and without a replacement, and "yes" with no preview (13 checks).
 - **Testing without an AI key:** `GENIE_TEST_MODEL=scripted npm run dev` swaps the model for a scripted stand-in ([`scripted-model.ts`](src/lib/genie/scripted-model.ts)) that drives the real tools through search → pick → preview → yes → place, cart and tracking. It is for testing the page and guards only, and is ignored on the production deployment.
 
 ## Connecting an AI assistant (MCP)
@@ -153,11 +159,12 @@ Every route takes the session cookie or `Authorization: Bearer tg_...`. A refusa
 
 ## Tests
 
-- `npm test`: 85 unit tests: safety locks, dataset traps, ETA and IST hours, order status, the confirmation ticket, Genie's yes-gate, and the contract (tool names, schemas, routes, refusal shape). They need no server or database, and `npm run build` runs them first.
+- `npm test`: 169 unit tests: safety locks, dataset traps, ETA and IST hours, order status, the confirmation ticket, Genie's yes-gate, and the contract (tool names, schemas, routes, refusal shape). They need no server or database, and `npm run build` runs them first.
 - Rule-by-rule status: [`docs/rules-compliance.md`](docs/rules-compliance.md).
 - `npm run smoke -- http://localhost:3000`: 41 checks of the REST API against a running app.
 - `npm run smoke:mcp -- http://localhost:3000`: 20 checks over MCP.
 - `npm run proof:inspector -- http://localhost:3000`: a full order through MCP Inspector, saved as a transcript.
+- `npm run genie:scenarios -- http://localhost:3000`: Genie's G13 conversations (13 checks; with an AI key, or `GENIE_TEST_MODEL=scripted` on the server).
 
 ## Design decisions so far
 
@@ -196,3 +203,4 @@ See [`docs/G1-dataset-report.md`](docs/G1-dataset-report.md) for the dataset ana
 | 24 Dec | Claude Code audited the code against the rulebook (Stages 0–8) and fixed the gaps: ETA +5, IST open-now, bcrypt, token expiry, `is_eval`, `has_injection`, sentence-level cleaning into `untrusted_text`, the `{ok,code,message,suggestion}` shape, cart fingerprint, cancel before preparing, Genie's yes-gate, 8-call cap, temperature, cart in every turn, error pages, tests in the build. | Checked that intent 1 now matches the G1 report exactly; ran MCP Inspector (CLI) against the server; wrote `docs/rules-compliance.md`. |
 | 24 Dec | Claude Code wrote the `/connect` page (create a token, copy a snippet for Claude Desktop, Claude Code, Cursor or Inspector, list and revoke tokens), the token list/revoke API and a script that places a full order through MCP Inspector (plan G10). | Ran the Inspector proof (order placed and tracked); checked that a revoked token gets 401 on `/mcp` and that the transcript holds no token. Claude Desktop tested by hand (screenshots in `docs/proof/`). |
 | 24 Dec | Claude Code drew three design looks as stills (G11, I picked "Night market") and built the chat page in it (G12): tool-call cards, preview card with a yes button, live cart, safety checks, live order steps, demo-person switching, friendly errors, phone sheet, plus a scripted test model for runs without an AI key. | Went through a full order in Chrome as the veg demo person (search → pick → preview → yes → placed → tracking), switched to the Jain person, checked the phone layout and the no-key error on a production build. No console errors. |
+| 24 Dec | Claude Code wrote Genie's turn checklist (G13): order step and ask-or-act decided in code, "make it two" / "one more" / "remove" / "swap the paneer" resolved to cart items, tools off when asking, only place-order tools after a yes, plus a scenario script. | Checked that the checklist matches the dataset on all 40 intents, ran the 13 scenario checks through the real route with the scripted model, and confirmed in the server log that "ask" turns ran with tools off. Live-model behaviour is still untested (no API key). |
