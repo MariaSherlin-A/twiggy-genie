@@ -4,7 +4,7 @@ Order food from any MCP-capable AI assistant, or from Twiggy's own chat, safely.
 
 Built solo for India AI Open 2026, Round 2 (AI Engineer · Build).
 
-**Live:** _added after the first deploy_
+**Live:** https://twiggy-genie-five-indol.vercel.app · Health: [/api/health](https://twiggy-genie-five-indol.vercel.app/api/health)
 
 ## The three pieces
 
