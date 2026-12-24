@@ -34,6 +34,21 @@ One Next.js app holds all three pieces, so there is one deployment and one datab
 - **Order status is calculated from the time the order was placed**, so no background worker is needed on serverless hosting.
 - **`place_order` takes no address input.** The delivery address always comes from the user's profile, so an injected restaurant description cannot redirect an order.
 
+## Commerce layer
+
+[`src/lib/commerce/`](src/lib/commerce/) is the single place for business rules. The REST routes call it now, and the MCP tools (M3) and Genie (M4) will call the same functions, so the guardrails can't drift apart.
+
+| File | Holds |
+|---|---|
+| `rules.ts` | Diet and allergen checks, ETA (prep + haversine distance at 20 km/h), limits. Pure functions. |
+| `catalogue.ts` | Restaurants and dishes, loaded whole and cached in memory for 5 minutes. They change only on `db:seed`. |
+| `browse.ts` | `searchRestaurants`, `getMenu`. |
+| `cart.ts` | `addToCart` (all guardrails), `viewCart`, `setCartQuantity`, `clearCart`. |
+| `orders.ts` | `previewOrder`, `placeOrder`, `trackOrder`, `listOrders`, `cancelOrder`. |
+| `errors.ts` | `CommerceError` with a stable `code` and an HTTP status. |
+
+`placeOrder` claims the confirmation with a single conditional `UPDATE ... WHERE used_at IS NULL`, so a double submit places one order.
+
 ## Auth
 
 - **Web users:** an email and a scrypt-hashed password. Logging in sets a signed JWT (HS256, `JWT_SECRET`) in an HttpOnly, SameSite=Lax cookie that holds only the user id ([`src/lib/session.ts`](src/lib/session.ts)).

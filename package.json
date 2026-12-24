@@ -9,7 +9,8 @@
     "lint": "eslint",
     "db:migrate": "node --env-file=.env.local scripts/db-migrate.mjs",
     "db:seed": "node --env-file=.env.local scripts/db-seed.mjs",
-    "db:seed-users": "node --env-file=.env.local scripts/db-seed-users.mjs"
+    "db:seed-users": "node --env-file=.env.local scripts/db-seed-users.mjs",
+    "smoke": "node --env-file-if-exists=.env.local scripts/smoke-commerce.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

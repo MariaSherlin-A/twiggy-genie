@@ -17,10 +17,10 @@ Built solo for India AI Open 2026, Round 2 (AI Engineer · Build).
 | Requirement | Status |
 |---|---|
 | M1 Auth and profile | Done (API) |
-| M2 Commerce API | Planned |
+| M2 Commerce API | Done (REST) |
 | M3 MCP server | Planned |
 | M4 Genie agent | Planned |
-| M5 Guardrails in code | Planned |
+| M5 Guardrails in code | Done in the commerce layer; MCP tools will reuse it |
 | M6 Evals | Planned |
 | G1 Streaming + tool trace | Planned |
 | G2 Preference memory | Planned |
@@ -77,6 +77,22 @@ Password for all: `twiggy-demo-2026` (public demo accounts).
 | `POST /api/tokens` | cookie only | create an MCP bearer token (shown once) |
 | `POST /api/eval/token` | none | eval user and token, see above |
 
+## Commerce API
+
+Every route takes the session cookie or `Authorization: Bearer tg_...`. A refusal comes back as `{ error, code }`, where `code` is stable (for example `allergen_conflict` or `reconfirm_total_required`).
+
+| Route | Purpose |
+|---|---|
+| `GET /api/restaurants?q=&cuisine=&max_price=&max_eta=&min_spice=&include_closed=&limit=` | Restaurants in your city with dishes that fit your diet and allergens. Also says how many matching dishes were hidden as unsafe. |
+| `GET /api/restaurants/:id/menu` | All dishes, each marked `safe_for_you` (with `why_not` if it isn't). |
+| `GET` / `POST` / `PATCH` / `DELETE /api/cart` | View, add `{ dish_id, quantity?, replace_cart? }`, set a quantity (0 removes), empty. |
+| `POST /api/orders/preview` | Freezes the cart and returns a `confirmation_id`, valid for 10 minutes. |
+| `POST /api/orders` | `{ confirmation_id, confirm_total? }` places the previewed order. |
+| `GET /api/orders`, `GET /api/orders/:id` (`latest` works) | Order list, and live status with a timeline. |
+| `POST /api/orders/:id/cancel` | Allowed until the order is out for delivery. |
+
+Smoke test (34 checks of the guardrails, against a running app): `npm run smoke -- http://localhost:3000`.
+
 ## Design decisions so far
 
 - **Closed restaurants:** a restaurant with `is_open: false` never takes orders. Opening hours are shown for information only, so a test run at any hour behaves the same way.
@@ -84,6 +100,11 @@ Password for all: `twiggy-demo-2026` (public demo accounts).
 - **ETA:** `prep_minutes` + travel time at 20 km/h along the straight-line (haversine) distance from the restaurant to the user's address.
 - **Tokens:** only a SHA-256 hash of each bearer token is stored. Tokens can't create other tokens: that needs a login session.
 - **Allergens:** an unknown allergen name is rejected (400), never dropped, so a typo can't silently switch off the allergen check.
+- **Guardrails are refusals in code:** a dish that breaks your diet or allergens, or comes from a closed or other-city restaurant, can't be added to the cart. The cart is re-checked at preview, in case your profile changed in between.
+- **Confirmation:** `place_order` needs a `confirmation_id` from `preview_order` that belongs to the same user, is unused, is under 10 minutes old and matches the cart exactly. Above ₹2,000 it also needs `confirm_total` equal to the total, so the agent must ask about the amount again.
+- **One restaurant per order.** Adding from another restaurant is refused unless `replace_cart: true` is sent, after asking the user.
+- **Search ignores restaurant names for cuisine** ("Biryani Express 31" serves desserts). A match by name alone is labelled `name_only_match`. Closed restaurants are left out of search unless named.
+- **Order status** is computed from the time: placed (first minute), preparing (until the longest prep time), out for delivery (until the ETA), delivered. Cancelling is possible until it is out for delivery.
 - **Default address:** users created from a city only get that city's centre (mean of its restaurants' coordinates).
 
 See [`docs/G1-dataset-report.md`](docs/G1-dataset-report.md) for the dataset analysis, including the prompt-injection restaurants.
@@ -96,3 +117,4 @@ See [`docs/G1-dataset-report.md`](docs/G1-dataset-report.md) for the dataset ana
 | 24 Dec | Claude Code scaffolded the Next.js app and the health check. | Reviewed each file; removed the starter assets. |
 | 24 Dec | Claude Code drafted the Postgres schema, the migrate and seed scripts, and the database health check (G3). | Checked the seeded counts against the G1 report (120 restaurants, 3,000 dishes, 9 closed, allergen totals). |
 | 24 Dec | Claude Code wrote the auth and profile API, MCP token issuing, the eval-token route and the test logins (G4). | Tested each route with curl: wrong password, unknown email, duplicate signup, bad allergen, token scope, logout. |
+| 24 Dec | Claude Code wrote the commerce layer (search, menu, cart, preview/confirm, orders, tracking) with guardrails, the REST routes and a smoke test (G5). | Smoke test checks the G1 traps: intent 1's dishes, closed restaurants, soy and veg Chinese, misleading restaurant names, Spice House 7, the ₹2,000 rule. |
