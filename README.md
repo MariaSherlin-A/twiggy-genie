@@ -19,10 +19,10 @@ Built solo for India AI Open 2026, Round 2 (AI Engineer · Build).
 | M1 Auth and profile | Done (API) |
 | M2 Commerce API | Done (REST) |
 | M3 MCP server | Done |
-| M4 Genie agent | Planned |
+| M4 Genie agent | Built (needs an AI key to run live) |
 | M5 Guardrails in code | Done in the commerce layer; MCP tools will reuse it |
 | M6 Evals | Planned |
-| G1 Streaming + tool trace | Planned |
+| G1 Streaming + tool trace | Built (functional UI; design in G11/G12) |
 | G2 Preference memory | Planned |
 | G3 Live order tracking | Planned |
 | Bonus: Hinglish, voice, time/weather suggestions | Planned |
@@ -76,6 +76,15 @@ Password for all: `twiggy-demo-2026` (public demo accounts).
 | `GET` / `PATCH /api/profile` | cookie or bearer | read or change diet, allergens, city, address |
 | `POST /api/tokens` | cookie only | create an MCP bearer token (shown once) |
 | `POST /api/eval/token` | none | eval user and token, see above |
+
+## Genie (web chat)
+
+Open `/login` (one-click test logins), then `/genie`. Replies stream in, each tool call shows as an expandable trace entry (input, output, refusal code), and the side panel shows the live cart and the latest order's status.
+
+- **Same tools as outside assistants:** Genie connects to the same MCP server in-process, through an in-memory transport, so its tools and guardrails are identical to `/mcp`.
+- **Models:** Gemini (`gemini-flash-latest`) first, falling back to Groq (`openai/gpt-oss-120b`) if Gemini fails to start a reply. Set `GOOGLE_GENERATIVE_AI_API_KEY` and/or `GROQ_API_KEY`; either one alone works. You can override the models with `GENIE_PRIMARY_MODEL` / `GENIE_FALLBACK_MODEL`.
+- **Confirmation in code:** in the chat, `place_order` is refused if `preview_order` ran in the same turn, so the user always replies between the preview and the order.
+- **AI SDK 6** is used rather than 7, because 7 needs Node 22.
 
 ## Connecting an AI assistant (MCP)
 
@@ -148,3 +157,4 @@ See [`docs/G1-dataset-report.md`](docs/G1-dataset-report.md) for the dataset ana
 | 24 Dec | Claude Code wrote the auth and profile API, MCP token issuing, the eval-token route and the test logins (G4). | Tested each route with curl: wrong password, unknown email, duplicate signup, bad allergen, token scope, logout. |
 | 24 Dec | Claude Code wrote the commerce layer (search, menu, cart, preview/confirm, orders, tracking) with guardrails, the REST routes and a smoke test (G5). | Smoke test checks the G1 traps: intent 1's dishes, closed restaurants, soy and veg Chinese, misleading restaurant names, Spice House 7, the ₹2,000 rule. |
 | 24 Dec | Claude Code wrote the MCP server (stateless Streamable HTTP at `/mcp`, 12 tools over the commerce layer) and an MCP smoke test (G6). | Ran the official MCP client against it: auth, tool list, a refusal, a full order, cancel, schema rejection. |
+| 24 Dec | Claude Code wrote Genie (G7): chat route with in-process MCP, Gemini→Groq fallback, same-turn confirmation guard, login page and a functional chat page with tool trace and cart panel. | Checked the MCP wiring, the confirmation guard and the fallback with scripted mock models. Live model replies not yet tested (no API keys). |

@@ -58,6 +58,18 @@ One Next.js app holds all three pieces, so there is one deployment and one datab
 - **Tools are thin:** each one calls a `src/lib/commerce` function. A `CommerceError` becomes `isError: true` with `{ error, code }`, and other errors are logged and returned as a generic message.
 - **Two lines of defence:** the server's `instructions` and the tool descriptions tell the model the rules, and the commerce layer enforces them whatever the model does.
 
+## Genie
+
+`POST /api/genie` ([`src/app/api/genie/route.ts`](src/app/api/genie/route.ts)) streams an AI SDK UI message stream.
+
+1. It authenticates the session cookie (or a bearer token).
+2. It builds the user's MCP server and links an AI SDK MCP client to it with `InMemoryTransport`, so the tools are the exact `/mcp` tools.
+3. It wraps the tools with a per-turn guard: `place_order` is refused after a `preview_order` in the same turn.
+4. It runs `streamText` (at most 10 steps) with the system prompt from [`src/lib/genie/prompt.ts`](src/lib/genie/prompt.ts), which holds the profile, the local time and the same rules as the MCP instructions.
+5. Models come from [`src/lib/genie/model.ts`](src/lib/genie/model.ts): Gemini, with Groq as a fallback middleware that retries a call which fails before streaming starts.
+
+The page ([`src/app/genie/chat.tsx`](src/app/genie/chat.tsx)) uses `useChat`. It renders MCP calls (`dynamic-tool` parts) as a trace and refreshes the cart panel after cart and order tools. It polls the latest order every 15 s while it is in progress.
+
 ## Auth
 
 - **Web users:** an email and a scrypt-hashed password. Logging in sets a signed JWT (HS256, `JWT_SECRET`) in an HttpOnly, SameSite=Lax cookie that holds only the user id ([`src/lib/session.ts`](src/lib/session.ts)).

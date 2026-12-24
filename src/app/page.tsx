@@ -1,4 +1,5 @@
 // Temporary home page for the first deploy (G2).
+import Link from "next/link";
 // The real Genie chat design replaces this in G11/G12.
 const pieces = [
   {
@@ -7,7 +8,7 @@ const pieces = [
   },
   {
     name: "Twiggy MCP server",
-    detail: "Remote MCP at /mcp with per-user bearer tokens and 8 ordering tools.",
+    detail: "Remote MCP at /mcp with per-user bearer tokens and 12 ordering tools.",
   },
   {
     name: "Genie",
@@ -40,7 +41,14 @@ export default function Home() {
         ))}
       </ul>
 
-      <p className="text-sm text-neutral-400">Build in progress.</p>
+      <div className="flex gap-3">
+        <Link href="/genie" className="rounded-lg bg-orange-600 px-4 py-2 font-medium text-white">
+          Chat with Genie
+        </Link>
+        <Link href="/login" className="rounded-lg border border-neutral-300 px-4 py-2 dark:border-neutral-700">
+          Log in
+        </Link>
+      </div>
     </main>
   );
 }
