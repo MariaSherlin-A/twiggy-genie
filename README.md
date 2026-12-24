@@ -1,36 +1,64 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Twiggy Genie
 
-## Getting Started
+Order food from any MCP-capable AI assistant, or from Twiggy's own chat, safely.
 
-First, run the development server:
+Built solo for India AI Open 2026, Round 2 (AI Engineer · Build).
+
+**Live:** _added after the first deploy_
+
+## The three pieces
+
+1. **Twiggy Commerce API**: restaurants, menus, carts, orders and an order-status simulator, seeded from the official dataset in [`data/`](data/).
+2. **Twiggy MCP server**: remote MCP (Streamable HTTP) at `/mcp`, with a bearer token per user and the tools `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
+3. **Genie**: a streaming chat agent that uses the same MCP tools, with a visible tool-call trace and a live cart panel.
+
+## Feature status
+
+| Requirement | Status |
+|---|---|
+| M1 Auth and profile | Planned |
+| M2 Commerce API | Planned |
+| M3 MCP server | Planned |
+| M4 Genie agent | Planned |
+| M5 Guardrails in code | Planned |
+| M6 Evals | Planned |
+| G1 Streaming + tool trace | Planned |
+| G2 Preference memory | Planned |
+| G3 Live order tracking | Planned |
+| Bonus: Hinglish, voice, time/weather suggestions | Planned |
+
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone <this repo>
+cd twiggy-genie
+npm install
+cp .env.example .env.local   # fill in the values
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Health check: `GET /api/health`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Getting a test token
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+_Added in G4_: `POST /api/eval/token` with a JSON profile returns `{ "token": "..." }` for use as the MCP bearer token.
 
-## Learn More
+## Test logins
 
-To learn more about Next.js, take a look at the following resources:
+_Added in G4._
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Design decisions so far
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- **Closed restaurants:** a restaurant with `is_open: false` never takes orders. Opening hours are shown for information only, so a test run at any hour behaves the same way.
+- **Totals:** order total = sum of dish prices. No delivery fee or tax, so budget checks are exact.
+- **ETA:** `prep_minutes` + travel time at 20 km/h along the straight-line (haversine) distance from the restaurant to the user's address.
+- **Default address:** users created from a city only get that city's centre (mean of its restaurants' coordinates).
 
-## Deploy on Vercel
+See [`docs/G1-dataset-report.md`](docs/G1-dataset-report.md) for the dataset analysis, including the prompt-injection restaurants.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## AI usage log
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Date | Where AI helped | What I checked or changed myself |
+|---|---|---|
+| 22 Dec | Claude Code wrote a script to analyse the dataset: field values, label consistency, injected descriptions, and which intents are possible in which city. | Read every finding. Chose the rules for opening hours, totals and ETA myself (see design decisions). |
+| 24 Dec | Claude Code scaffolded the Next.js app and the health check. | Reviewed each file; removed the starter assets. |
