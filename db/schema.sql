@@ -129,3 +129,11 @@ CREATE TABLE IF NOT EXISTS order_items (
   quantity integer NOT NULL CHECK (quantity > 0),
   PRIMARY KEY (order_id, dish_id)
 );
+
+-- Plan G18: fixed-window rate limit counters (old windows are removed by the daily cleanup).
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key          text NOT NULL,
+  window_start timestamptz NOT NULL,
+  count        integer NOT NULL,
+  PRIMARY KEY (key, window_start)
+);

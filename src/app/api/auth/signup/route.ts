@@ -5,10 +5,12 @@ import { hashPassword } from "@/lib/password";
 import { signupInput } from "@/lib/profile";
 import { createSession } from "@/lib/session";
 import { createUser } from "@/lib/users";
+import { clientIp, limited } from "@/lib/ratelimit";
 
 export async function POST(req: Request) {
   const body = await readBody(req, signupInput);
   if (body instanceof Response) return body;
+  if (await limited([[`signup:ip:${clientIp(req)}`, 20, 3600]])) return jsonError(429, "Too many sign-ups from here; please wait a while.");
 
   const { password, ...profile } = body;
   const user = await createUser({ ...profile, passwordHash: await hashPassword(password) });

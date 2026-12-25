@@ -22,6 +22,7 @@ import { viewCart } from "@/lib/commerce/cart";
 import { refusalJSON, type CommerceErrorCode } from "@/lib/commerce/errors";
 import { jsonError } from "@/lib/http";
 import { buildMcpServer } from "@/lib/mcp/server";
+import { clientIp, limited } from "@/lib/ratelimit";
 
 export const maxDuration = 60;
 
@@ -30,6 +31,10 @@ const MAX_BODY_BYTES = 200_000;
 const MAX_TOOL_CALLS = 8; // rule 6.4: per user message
 const MAX_STEPS = MAX_TOOL_CALLS + 1; // room for the final answer
 const TEMPERATURE = 0.2; // rule 6.4: low randomness
+// Plan G18: keep the free AI quota alive for judges until 31 Jan.
+const PER_USER_HOUR = 40;
+const PER_IP_HOUR = 150;
+const DAILY_CAP = Number(process.env.GENIE_DAILY_CAP) || 2000;
 
 // Catalogue words used by the checklist to tell real requests from vague ones.
 let vocabulary: Promise<Set<string>> | undefined;
@@ -94,6 +99,12 @@ export async function POST(req: Request) {
   const user = await currentUser(req);
   if (!user) return jsonError(401, "log in first");
   if (!genieConfigured()) return jsonError(503, "Genie is not configured: no AI model API key is set.");
+  const busy = await limited([
+    [`genie:user:${user.id}`, PER_USER_HOUR, 3600],
+    [`genie:ip:${clientIp(req)}`, PER_IP_HOUR, 3600],
+    ["genie:all", DAILY_CAP, 86400],
+  ]);
+  if (busy) return jsonError(429, "Genie is busy right now: too many messages. Please try again in a few minutes.");
 
   const raw = await req.text();
   if (raw.length > MAX_BODY_BYTES) return jsonError(413, "conversation too long; start a new chat");
