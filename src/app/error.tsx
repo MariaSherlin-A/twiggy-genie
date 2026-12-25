@@ -13,10 +13,10 @@ export default function Error({ error, retry }: { error: unknown; retry: () => v
       <h1 className="font-display text-2xl font-bold">Something went wrong</h1>
       <p className="text-muted">Twiggy hit a problem loading this page. Your cart and orders are safe.</p>
       <div className="flex justify-center gap-3">
-        <button onClick={() => retry()} className="rounded-lg bg-accent px-4 py-2 font-medium text-ground">
+        <button onClick={() => retry()} className="btn-primary rounded-full px-5 py-2.5">
           Try again
         </button>
-        <Link href="/" className="rounded-lg border border-line px-4 py-2">
+        <Link href="/" className="btn-ghost rounded-full px-5 py-2.5 font-semibold">
           Home
         </Link>
       </div>

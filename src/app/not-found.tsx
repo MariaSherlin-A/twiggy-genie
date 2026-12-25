@@ -7,8 +7,8 @@ export default function NotFound() {
       <h1 className="font-display text-2xl font-bold">Page not found</h1>
       <p className="text-muted">That page doesn&apos;t exist. Try Genie or the home page.</p>
       <div className="flex justify-center gap-3">
-        <Link href="/genie" className="rounded-lg bg-accent px-4 py-2 font-medium text-ground">Chat with Genie</Link>
-        <Link href="/" className="rounded-lg border border-line px-4 py-2">Home</Link>
+        <Link href="/genie" className="btn-primary rounded-full px-5 py-2.5">Chat with Genie</Link>
+        <Link href="/" className="btn-ghost rounded-full px-5 py-2.5 font-semibold">Home</Link>
       </div>
     </main>
   );
