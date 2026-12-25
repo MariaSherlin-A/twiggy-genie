@@ -56,7 +56,12 @@ function read(prompt: LanguageModelV3Prompt) {
 type Option = { id: string; name: string; restaurant: string; price: number; eta: number };
 
 function options(search: Result | undefined): Option[] {
-  const results = (search?.data.results as { name: string; top_dishes?: { id: string; name: string; price: number; eta_minutes: number }[] }[]) ?? [];
+  // Accepts the full search result and the compact copy the model sees (compact.ts).
+  type D = { id: string; name: string; price: number; eta_minutes?: number; eta_min?: number };
+  const results = ((search?.data.results as { name: string; top_dishes?: D[]; dishes?: D[] }[]) ?? []).map((r) => ({
+    name: r.name,
+    top_dishes: (r.top_dishes ?? r.dishes ?? []).map((d) => ({ ...d, eta_minutes: d.eta_minutes ?? d.eta_min ?? 0 })),
+  }));
   return results
     .filter((r) => r.top_dishes?.length)
     .slice(0, 3)
@@ -209,7 +214,7 @@ function followChecklist(note: string, turn: Result[]): Step | null {
     const restaurant = (cart.data.restaurant as { id?: string } | null)?.id;
     if (!menu) return call("get_menu", { restaurant_id: restaurant });
     const oldId = (swap ?? swapOpen)![2];
-    const dishes = ((menu.data.dishes as { id: string; name: string; price: number; safe_for_you?: boolean }[]) ?? []).filter((d) => d.safe_for_you !== false && d.id !== oldId);
+    const dishes = ((menu.data.dishes ?? menu.data.safe_dishes) as { id: string; name: string; price: number; safe_for_you?: boolean }[] ?? []).filter((d) => d.safe_for_you !== false && d.id !== oldId);
     if (swapOpen) return say(`What would you like instead? From the same place: ${dishes.slice(0, 3).map((d) => `${d.name} (₹${d.price})`).join(", ")}.`);
     const want = swap![3].toLowerCase();
     const pick = dishes.find((d) => d.name.toLowerCase().includes(want));

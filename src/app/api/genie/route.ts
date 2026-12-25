@@ -7,6 +7,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { convertToModelMessages, stepCountIs, streamText, type ToolSet, type UIMessage } from "ai";
 import { currentUser } from "@/lib/auth";
 import type { User } from "@/lib/users";
+import { compactForModel } from "@/lib/genie/compact";
 import { genieConfigured, genieModel } from "@/lib/genie/model";
 import { geniePrompt } from "@/lib/genie/prompt";
 import { buildVocabulary, orderStep, planTurn, replyLanguage } from "@/lib/genie/checklist";
@@ -99,6 +100,8 @@ function guardTools(
       name,
       {
         ...t,
+        // The model gets a compact copy of large results; the page gets the full one.
+        toModelOutput: ({ output }: { output: unknown }) => compactForModel(name, output),
         execute: async (input: unknown, options: Parameters<NonNullable<typeof t.execute>>[1]) => {
           if (++calls > MAX_TOOL_CALLS) {
             return refusal("internal", `Tool limit of ${MAX_TOOL_CALLS} calls for this message reached. Answer the user with what you have.`);
@@ -203,7 +206,8 @@ export async function POST(req: Request) {
         modelCalls++;
         usedModels.add(served());
       },
-      messages: await convertToModelMessages(messages, { ignoreIncompleteToolCalls: true }),
+      // Passing the tools makes earlier turns' results compact too.
+      messages: await convertToModelMessages(messages, { ignoreIncompleteToolCalls: true, tools }),
       tools,
       // "ask" → no tools: the reply can only be the one question.
       // "confirm" → only what placing and tracking need.
