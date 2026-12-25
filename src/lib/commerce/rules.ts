@@ -125,3 +125,43 @@ export function openNowIST(openHours: string, now = new Date()): boolean | null 
 }
 
 export const round1 = (n: number) => Math.round(n * 10) / 10;
+
+// ---- search words ------------------------------------------------------------
+// Assistants often put describing words into the search query ("spicy",
+// "vegetarian", "something for dinner"). Matched literally against dish names
+// they find nothing (eval v1, intent 1). These words are not dish names: diet
+// and allergens already come from the profile, "spicy" becomes min_spice, and
+// the rest is filler. Allergen words are dropped only after no / without /
+// before free ("no peanuts", "gluten free"), so "peanut chikki" still matches.
+const FILLER = new Set(
+  ("a an the some any me my i we for with please want get order give find show " +
+    "food foods dish dishes meal meals item items something anything thing good nice tasty best great " +
+    "light healthy quick fast cheap budget dinner lunch breakfast snack snacks tonight today now " +
+    "veg vegetarian vegan jain nonveg non-veg eggetarian under below within less than around about " +
+    "rs inr rupees minutes mins min arrives arrive delivered delivery in of to and or").split(" "),
+);
+const SPICY = new Set(["spicy", "spice", "hot", "teekha", "tikha", "masaledar"]);
+const ALLERGEN_WORDS = new Set(["peanut", "peanuts", "nut", "nuts", "soy", "soya", "gluten", "dairy", "milk", "egg", "eggs", "shellfish", "prawn", "prawns", "sesame"]);
+const NEGATORS = new Set(["no", "without", "free", "nahi", "bina"]);
+
+export function interpretQuery(query: string | undefined): { words: string[]; spicy: boolean; ignored: string[] } {
+  const raw = (query ?? "").toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, " ").split(/\s+/).filter(Boolean);
+  const words: string[] = [];
+  const ignored: string[] = [];
+  let spicy = false;
+  raw.forEach((w, i) => {
+    const near = new Set([raw[i - 1], raw[i + 1]]);
+    if (SPICY.has(w)) {
+      spicy = true;
+      ignored.push(w);
+    } else if (NEGATORS.has(w) || FILLER.has(w) || /^\d+$/.test(w)) ignored.push(w);
+    else if (ALLERGEN_WORDS.has(w) && [...near].some((x) => x && NEGATORS.has(x))) ignored.push(w);
+    else words.push(w);
+  });
+  return { words, spicy, ignored };
+}
+
+/** A query word matches a dish text, allowing a plural ("biryanis" → "biryani"). */
+export function wordMatches(text: string, w: string): boolean {
+  return text.includes(w) || (w.length > 4 && w.endsWith("s") && text.includes(w.slice(0, -1)));
+}

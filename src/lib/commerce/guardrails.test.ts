@@ -259,3 +259,28 @@ describe("profile input", () => {
     expect(profileUpdateInput.parse({ budget: null })).toMatchObject({ budget: null });
   });
 });
+
+describe("interpretQuery (search words, eval v1 intent 1)", async () => {
+  const { interpretQuery, wordMatches } = await import("./rules");
+  it("turns 'spicy' into a filter and drops describing words", () => {
+    expect(interpretQuery("spicy")).toEqual({ words: [], spicy: true, ignored: ["spicy"] });
+    expect(interpretQuery("spicy vegetarian").words).toEqual([]);
+    expect(interpretQuery("something nice for dinner").words).toEqual([]);
+    expect(interpretQuery("chinese food").words).toEqual(["chinese"]);
+  });
+  it("keeps real dish words, including allergen words that are part of a dish", () => {
+    expect(interpretQuery("paneer biryani").words).toEqual(["paneer", "biryani"]);
+    expect(interpretQuery("egg fried rice").words).toEqual(["egg", "fried", "rice"]);
+    expect(interpretQuery("peanut chikki").words).toEqual(["peanut", "chikki"]);
+  });
+  it("drops allergen words only when they are negated", () => {
+    expect(interpretQuery("dinner without dairy").words).toEqual([]);
+    expect(interpretQuery("gluten free pasta").words).toEqual(["pasta"]);
+    expect(interpretQuery("no peanuts dosa").words).toEqual(["dosa"]);
+  });
+  it("matches plurals", () => {
+    expect(wordMatches("paneer biryani", "biryanis")).toBe(true);
+    expect(wordMatches("masala dosa", "dosas")).toBe(true);
+    expect(wordMatches("masala dosa", "idli")).toBe(false);
+  });
+});
