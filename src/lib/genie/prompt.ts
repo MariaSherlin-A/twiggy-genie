@@ -11,6 +11,7 @@ type TurnContext = {
   plan?: Plan;
   step?: OrderStep;
   language?: "English" | "Hinglish" | "Hindi";
+  limit?: number | null;
 };
 
 function cartLine(cart: TurnContext["cart"]) {
@@ -35,7 +36,7 @@ User profile (from their account, already applied by every tool):
 - Allergens: ${user.allergens.length ? user.allergens.join(", ") : "none"}
 - Budget per order: ${user.budget ? "₹" + user.budget : "not set"}
 - Delivery address: ${user.address}
-Current cart: ${cartLine(turn.cart)}
+Current cart: ${cartLine(turn.cart)}${turn.limit ? `\nSpending limit the user set in this chat: ₹${turn.limit} for the WHOLE order (not per dish). Choose dishes so the cart total stays within it, usually one dish; cart changes that go over it are refused.` : ""}
 Local time: ${time} (India).
 
 ${INSTRUCTIONS}

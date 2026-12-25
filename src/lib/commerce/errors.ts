@@ -18,6 +18,7 @@ export type CommerceErrorCode =
   | "reconfirm_total_required"
   | "cannot_cancel"
   | "await_user_confirmation"
+  | "over_user_limit"
   | "internal";
 
 const STATUS: Record<CommerceErrorCode, number> = {
@@ -36,6 +37,7 @@ const STATUS: Record<CommerceErrorCode, number> = {
   reconfirm_total_required: 428,
   cannot_cancel: 409,
   await_user_confirmation: 409,
+  over_user_limit: 422,
   internal: 500,
 };
 
@@ -55,6 +57,7 @@ export const SUGGESTION: Record<CommerceErrorCode, string> = {
   reconfirm_total_required: "Ask the user to confirm the amount once more, then retry with confirm_high_value: true.",
   cannot_cancel: "Use track_order to show the user where the order is.",
   await_user_confirmation: "Show the preview and wait for the user's yes in their next message.",
+  over_user_limit: "Pick a cheaper dish or a smaller quantity, or ask the user whether to go over their limit.",
   internal: "Try again in a moment.",
 };
 

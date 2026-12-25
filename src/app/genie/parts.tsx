@@ -249,7 +249,7 @@ export function RichText({ text }: { text: string }) {
 export function SafetyBadge({ tool, data, refused }: { tool: string; data: Record<string, unknown>; refused: boolean }) {
   let line: string | null = null;
   let detail: string | null = null;
-  const SAFETY_CODES = ["diet_conflict", "allergen_conflict", "await_user_confirmation", "wrong_city"];
+  const SAFETY_CODES = ["diet_conflict", "allergen_conflict", "await_user_confirmation", "wrong_city", "over_user_limit"];
   if (refused && !SAFETY_CODES.includes(String(data.code ?? ""))) return null;
   if (refused) {
     line = "Blocked by Twiggy's safety rules";

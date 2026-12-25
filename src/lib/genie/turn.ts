@@ -102,3 +102,34 @@ export function cartChangedWithoutPreview(steps: StepLike[]): boolean {
     }
   return pending;
 }
+
+// ---- the user's own spending limit for this chat (eval v1, intent 7) --------
+// "a dinner under 350" is a limit on the order total, not on each dish.
+// The latest limit the user stated in the chat applies until they state a new
+// one or lift it ("no limit", "go over"). The route refuses cart changes that
+// would pass it; the profile budget stays a warning (rule 5.3).
+const LIMIT_RE =
+  /(?:under|below|within|less than|upto|up to|max(?:imum)?|budget(?: of| is)?|not more than|no more than)\s*(?:₹|rs\.?|inr)?\s*(\d{2,5})\b|(?:₹|rs\.?\s*)(\d{2,5})\s*(?:ke andar|tak|max)|\b(\d{2,5})\s*(?:ke andar|ke neeche|tak)\b/i;
+const LIFT_RE = /\b(no (budget|limit)|go over|over (the )?(budget|limit) is (ok|fine)|ignore (the )?(budget|limit)|budget doesn'?t matter)\b/i;
+
+export function spendLimitIn(text: string): number | null | "lifted" {
+  if (LIFT_RE.test(text)) return "lifted";
+  const m = LIMIT_RE.exec(text);
+  if (!m) return null;
+  // "under 30 minutes" is a time, not money.
+  const after = text.slice((m.index ?? 0) + m[0].length).trimStart();
+  if (/^(min|mins|minutes|minute)\b/i.test(after)) return null;
+  const n = Number(m[1] ?? m[2] ?? m[3]);
+  return n >= 20 ? n : null;
+}
+
+export function spendLimit(messages: UIMessage[]): number | null {
+  for (const m of [...messages].reverse()) {
+    if (m.role !== "user") continue;
+    const text = m.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ");
+    const found = spendLimitIn(text);
+    if (found === "lifted") return null;
+    if (found !== null) return found;
+  }
+  return null;
+}

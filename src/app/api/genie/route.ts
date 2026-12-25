@@ -6,6 +6,7 @@ import { createMCPClient } from "@ai-sdk/mcp";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { convertToModelMessages, stepCountIs, streamText, type ToolSet, type UIMessage } from "ai";
 import { currentUser } from "@/lib/auth";
+import type { User } from "@/lib/users";
 import { genieConfigured, genieModel } from "@/lib/genie/model";
 import { geniePrompt } from "@/lib/genie/prompt";
 import { buildVocabulary, orderStep, planTurn, replyLanguage } from "@/lib/genie/checklist";
@@ -17,6 +18,7 @@ import {
   lastReplyHadOptions,
   lastUserText,
   placedSinceLastPreview,
+  spendLimit,
 } from "@/lib/genie/turn";
 import { catalogue } from "@/lib/commerce/catalogue";
 import { viewCart } from "@/lib/commerce/cart";
@@ -63,7 +65,29 @@ const refusal = (code: CommerceErrorCode, message: string) => ({
  *  - and no preview happened in this same turn.
  * Rule 6.4: at most MAX_TOOL_CALLS tool calls per user message.
  */
-function guardTools(tools: ToolSet, gate: { previewId: string | null; userSaidYes: boolean }): ToolSet {
+/**
+ * The user's own spending limit from the chat ("a dinner under 350"): a cart
+ * change that would take the total past it is refused, with the numbers, so
+ * the model picks something cheaper or asks. Eval v1, intent 7.
+ */
+async function overLimit(user: User, limit: number, name: string, input: unknown): Promise<string | null> {
+  if (name !== "add_to_cart" && name !== "update_cart_item") return null;
+  const { dish_id, quantity, replace_cart } = (input ?? {}) as { dish_id?: string; quantity?: number; replace_cart?: boolean };
+  const dish = (await catalogue()).dishes.get(String(dish_id ?? "").trim().toUpperCase());
+  if (!dish) return null; // the tool itself reports an unknown dish
+  const cart = await viewCart(user);
+  const line = cart.items.find((i) => i.dish_id === dish.id);
+  const qty = quantity ?? 1;
+  // add_to_cart adds to an existing line; update_cart_item sets the line's quantity.
+  const after =
+    name === "add_to_cart"
+      ? (replace_cart ? 0 : cart.total) + dish.price * qty
+      : cart.total - (line ? line.price * line.quantity : 0) + dish.price * qty;
+  if (qty <= 0 || after <= limit) return null;
+  return `That would make the order ₹${after}, over the ₹${limit} limit the user set in this chat. Pick something cheaper or a smaller quantity, or ask the user whether to go over ₹${limit}.`;
+}
+
+function guardTools(tools: ToolSet, gate: { previewId: string | null; userSaidYes: boolean; user: User; limit: number | null }): ToolSet {
   let previewedThisTurn = false;
   let calls = 0;
   return Object.fromEntries(
@@ -86,6 +110,10 @@ function guardTools(tools: ToolSet, gate: { previewId: string | null; userSaidYe
             if (id !== gate.previewId) {
               return refusal("confirmation_invalid", `Use the confirmation id the user just agreed to: ${gate.previewId}.`);
             }
+          }
+          if (gate.limit !== null) {
+            const over = await overLimit(gate.user, gate.limit, name, input);
+            if (over) return refusal("over_user_limit", over);
           }
           const out = await t.execute!(input, options);
           if (name === "preview_order" && !(out as { isError?: boolean })?.isError) previewedThisTurn = true;
@@ -132,7 +160,8 @@ export async function POST(req: Request) {
     const previewId = currentPreviewId(messages);
     const text = lastUserText(messages);
     const saidYes = isYes(text);
-    const tools = guardTools(await mcp.tools(), { previewId, userSaidYes: saidYes });
+    const limit = spendLimit(messages);
+    const tools = guardTools(await mcp.tools(), { previewId, userSaidYes: saidYes, user, limit });
     const cart = await viewCart(user); // rule 6.3: the live cart, every turn
     const askedLastTurn = askedClarifyingLastTurn(messages);
 
@@ -155,7 +184,7 @@ export async function POST(req: Request) {
     let modelCalls = 0;
     const started = Date.now();
 
-    const system = geniePrompt(user, { cart, askedClarifyingLastTurn: askedLastTurn, plan, step, language: replyLanguage(text) });
+    const system = geniePrompt(user, { cart, askedClarifyingLastTurn: askedLastTurn, plan, step, language: replyLanguage(text), limit });
     const result = streamText({
       model,
       system,
