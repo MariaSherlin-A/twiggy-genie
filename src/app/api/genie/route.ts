@@ -192,7 +192,13 @@ export async function POST(req: Request) {
     return result.toUIMessageStreamResponse({
       messageMetadata: ({ part }) =>
         part.type === "finish" ? { model: usedFallback ? info.fallback : (info.primary ?? info.fallback) } : undefined,
-      onError: () => "Genie ran into a problem talking to the AI model. Please try again.",
+      onError: (error) => {
+        const m = error instanceof Error ? error.message : String(error);
+        // The AI provider's own rate limit (for example Groq's free plan): say so plainly.
+        if (/rate.?limit|too many requests|tokens per minute|requests per day|quota/i.test(m))
+          return "Genie is busy right now: the AI service's usage limit was reached. Please try again in a minute.";
+        return "Genie ran into a problem talking to the AI model. Please try again.";
+      },
     });
   } catch (e) {
     await close();
