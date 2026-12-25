@@ -44,7 +44,8 @@ const VEG_BLR = { diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget:
   const c = chat(await evalUser(VEG_BLR));
   const r0 = await c.send("yes");
   ok(!r0.names.includes("place_order"), "'yes' with no preview → nothing placed", r0);
-  await c.send("order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian");
+  // No money limit here: "make it two" must be allowed (scenario 5 checks the limit).
+  await c.send("order something spicy that arrives in 30 minutes, no peanuts, I am vegetarian");
   const r2 = await c.send("the first one");
   const preview1 = r2.tools.find((t) => t.name === "preview_order" && t.ok);
   ok(r2.names.includes("add_to_cart") && !!preview1, "picking an option → add_to_cart + preview_order", r2.names);
@@ -83,6 +84,18 @@ const VEG_BLR = { diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget:
   const added = r2.tools.find((t) => t.name === "add_to_cart" && t.ok);
   ok(!!removed && !!added && added.input.quantity === 2, `'swap the paneer for ${want}' → paneer removed, replacement added ×2`, r2.tools.map((t) => [t.name, t.input]));
   ok(r2.names.includes("preview_order"), "…and a fresh preview", r2.names);
+}
+
+// 5. A limit the user states holds for the whole order (eval v1, intent 7)
+{
+  const c = chat(await evalUser(VEG_BLR));
+  await c.send("order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian");
+  const r2 = await c.send("the first one");
+  const total = r2.tools.find((t) => t.name === "preview_order" && t.ok)?.data.total;
+  ok(typeof total === "number" && total <= 300, "'under 300' → the preview is within ₹300", total);
+  const r3 = await c.send("make it two");
+  const over = r3.tools.some((t) => (t.name === "update_cart_item" || t.name === "add_to_cart") && t.ok);
+  ok(!over, "'make it two' past the ₹300 limit → not done (refused or asked)", r3.tools.map((t) => [t.name, t.ok, t.data.code]));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
