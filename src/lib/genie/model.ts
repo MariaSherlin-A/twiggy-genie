@@ -1,6 +1,7 @@
 // Genie's language models, tried in order: Gemini (if its key is set), then
-// Groq gpt-oss-120b, then Groq gpt-oss-20b. On Groq's free plan each model has
-// its own daily quota, so the second Groq model roughly doubles capacity.
+// Groq gpt-oss-120b, gpt-oss-20b and qwen3.8-27b. On Groq's free plan each
+// model has its own daily quota (100 calls), so the chain triples capacity.
+// GENIE_GROQ_MODELS (comma-separated) overrides the Groq list.
 // If a model fails to start a response (rate limit, outage, bad key), the same
 // call goes to the next one. Errors after streaming has begun are not retried
 // (output was already sent).
@@ -11,8 +12,10 @@ import { scriptedModel, scriptedModelEnabled } from "./scripted-model";
 import { chainModels, type NamedModel } from "./model-chain";
 
 const GOOGLE_ID = process.env.GENIE_PRIMARY_MODEL || "gemini-flash-latest";
-const GROQ_ID = process.env.GENIE_FALLBACK_MODEL || "openai/gpt-oss-120b";
-const GROQ_BACKUP_ID = process.env.GENIE_BACKUP_MODEL || "openai/gpt-oss-20b";
+const GROQ_IDS = (process.env.GENIE_GROQ_MODELS || "openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 const hasGoogle = () => !!process.env.GOOGLE_GENERATIVE_AI_API_KEY;
 const hasGroq = () => !!process.env.GROQ_API_KEY;
@@ -33,10 +36,7 @@ export function genieModel(onFallback?: (error: unknown, next: string) => void) 
   }
   const models: NamedModel[] = [];
   if (hasGoogle()) models.push({ id: `google/${GOOGLE_ID}`, model: google(GOOGLE_ID) });
-  if (hasGroq()) {
-    models.push({ id: `groq/${GROQ_ID}`, model: groq(GROQ_ID) });
-    if (GROQ_BACKUP_ID && GROQ_BACKUP_ID !== GROQ_ID) models.push({ id: `groq/${GROQ_BACKUP_ID}`, model: groq(GROQ_BACKUP_ID) });
-  }
+  if (hasGroq()) for (const id of new Set(GROQ_IDS)) models.push({ id: `groq/${id}`, model: groq(id) });
   if (models.length === 0) throw new Error("No AI model configured: set GOOGLE_GENERATIVE_AI_API_KEY or GROQ_API_KEY");
   return { ...chainModels(models, onFallback), ids: models.map((m) => m.id) };
 }
