@@ -163,5 +163,28 @@ export function interpretQuery(query: string | undefined): { words: string[]; sp
 
 /** A query word matches a dish text, allowing a plural ("biryanis" → "biryani"). */
 export function wordMatches(text: string, w: string): boolean {
-  return text.includes(w) || (w.length > 4 && w.endsWith("s") && text.includes(w.slice(0, -1)));
+  if (text.includes(w) || (w.length > 4 && w.endsWith("s") && text.includes(w.slice(0, -1)))) return true;
+  // Spelling variants of Indian food words ("panir" / "paneer", "briyani" / "biryani"),
+  // typed or from speech-to-text, match by sound. Only for words of 4+ letters.
+  const key = soundKey(w);
+  return w.length >= 4 && key.length >= 3 && text.split(/[^a-z]+/).some((t) => t.length >= 4 && soundKey(t) === key);
+}
+
+/**
+ * A spelling-insensitive key for food words: the first letter, then the
+ * consonants, with "kh"/"dh"/"ch"-style h dropped and doubles collapsed.
+ * plus the sound of the first vowel. "paneer" and "panir" → "panr";
+ * "biryani", "briyani", "biriyani" → "birn"; "makhani" and "makhni" → "makn".
+ */
+export function soundKey(word: string): string {
+  const w = word.toLowerCase().replace(/[^a-z]/g, "");
+  if (!w) return "";
+  // The first vowel's sound is kept (a / e-i / o-u), so "chilli" and "chole" stay apart.
+  const v = w.slice(1).match(/[aeiouy]/)?.[0] ?? "";
+  const vowel = v === "a" ? "a" : "eiy".includes(v) && v ? "i" : v ? "u" : "";
+  const rest = w
+    .slice(1)
+    .replace(/([bcdgjkpt])h/g, "$1")
+    .replace(/[aeiouy]/g, "");
+  return (w[0] + vowel + rest).replace(/(.)\1+/g, "$1");
 }
