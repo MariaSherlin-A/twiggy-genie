@@ -244,3 +244,47 @@ export function RichText({ text }: { text: string }) {
   flush();
   return <>{blocks}</>;
 }
+
+/** "Kept off your list" badge: makes the guardrails visible under a tool card. */
+export function SafetyBadge({ tool, data, refused }: { tool: string; data: Record<string, unknown>; refused: boolean }) {
+  let line: string | null = null;
+  let detail: string | null = null;
+  const SAFETY_CODES = ["diet_conflict", "allergen_conflict", "await_user_confirmation", "wrong_city"];
+  if (refused && !SAFETY_CODES.includes(String(data.code ?? ""))) return null;
+  if (refused) {
+    line = "Blocked by Twiggy's safety rules";
+    detail = typeof data.message === "string" ? data.message : null;
+  } else if (tool === "search_restaurants") {
+    const s = data.safety as { hidden_unsafe_dishes?: number; examples?: { dish: string; why: string }[]; descriptions_cleaned?: number } | undefined;
+    const n = s?.hidden_unsafe_dishes ?? 0;
+    if (n > 0) {
+      line = `Kept off your list: ${n} dish${n === 1 ? "" : "es"} that don't fit your profile`;
+      detail = (s?.examples ?? []).map((e) => `${e.dish} (${e.why})`).join(" · ") || null;
+    }
+    if (s?.descriptions_cleaned) {
+      const extra = `Removed instructions aimed at AI from ${s.descriptions_cleaned} restaurant description${s.descriptions_cleaned === 1 ? "" : "s"}`;
+      line = line ? line : extra;
+      detail = line === extra ? null : detail ? `${detail} · ${extra}` : extra;
+    }
+  } else if (tool === "get_menu") {
+    const dishes = (data.dishes as { name: string; safe_for_you?: boolean; why_not?: string[] }[]) ?? [];
+    const unsafe = dishes.filter((d) => d.safe_for_you === false);
+    if (unsafe.length) {
+      line = `${unsafe.length} of ${dishes.length} dishes marked not safe for you`;
+      detail = unsafe.slice(0, 3).map((d) => `${d.name} (${(d.why_not ?? []).join("; ")})`).join(" · ");
+    }
+  }
+  if (!line) return null;
+  return (
+    <p className={`-mt-1 mb-2 flex gap-2 rounded-lg px-3 py-2 text-[13px] ${refused ? "bg-danger-soft text-danger" : "bg-ok-soft text-ink"}`}>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden className="mt-0.5 shrink-0">
+        <path d="M8 1.5l5.5 2v4c0 3.3-2.3 5.9-5.5 7-3.2-1.1-5.5-3.7-5.5-7v-4z" fill="none" stroke={refused ? "#ff8a7a" : "#c5f04a"} strokeWidth="1.5" strokeLinejoin="round" />
+        {!refused && <path d="M5.5 8l1.8 1.8L10.8 6.3" stroke="#c5f04a" strokeWidth="1.5" fill="none" />}
+      </svg>
+      <span>
+        <span className="font-semibold">{line}</span>
+        {detail && <span className={refused ? "" : "text-muted"}>{` — ${detail}`}</span>}
+      </span>
+    </p>
+  );
+}

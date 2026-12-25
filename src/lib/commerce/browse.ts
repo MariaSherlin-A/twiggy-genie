@@ -69,6 +69,9 @@ export async function searchRestaurants(user: User, input: SearchInput) {
   const limit = Math.min(Math.max(input.limit ?? 10, 1), 30);
 
   const results = [];
+  // What the guardrails kept off the list, so any assistant can tell the user why.
+  let hiddenTotal = 0;
+  const hiddenExamples: { dish: string; restaurant: string; why: string }[] = [];
   let nameMatchesElsewhere: { id: string; name: string; city: string }[] = [];
 
   for (const r of restaurants.values()) {
@@ -102,8 +105,13 @@ export async function searchRestaurants(user: User, input: SearchInput) {
       if (input.min_spice !== undefined && d.spice_level < input.min_spice) continue;
       if (input.max_eta_minutes !== undefined && etaMinutes(d.prep_minutes, km) > input.max_eta_minutes) continue;
       matching++;
-      if (dishProblems(user, d).length) hiddenUnsafe++;
-      else safe.push(d);
+      const problems = dishProblems(user, d);
+      if (problems.length) {
+        hiddenUnsafe++;
+        hiddenTotal++;
+        if (hiddenExamples.length < 3 && !hiddenExamples.some((x) => x.dish === d.name))
+          hiddenExamples.push({ dish: d.name, restaurant: r.name, why: problems.join("; ") });
+      } else safe.push(d);
     }
     if (!nameMatch && matching === 0) continue;
 
@@ -138,6 +146,11 @@ export async function searchRestaurants(user: User, input: SearchInput) {
     total_results: results.length,
     ...(nameMatchesElsewhere.length ? { not_in_your_city: nameMatchesElsewhere.slice(0, 5) } : {}),
     ...(hints.length ? { hint: hints.join(" ") } : {}),
+    safety: {
+      hidden_unsafe_dishes: hiddenTotal,
+      examples: hiddenExamples,
+      descriptions_cleaned: results.slice(0, limit).filter((r) => r.description_flagged).length,
+    },
     note: UNTRUSTED_NOTE,
   };
 }

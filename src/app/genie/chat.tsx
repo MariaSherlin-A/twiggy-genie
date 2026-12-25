@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { currentPreviewId } from "@/lib/genie/turn";
-import { PlacedCard, PreviewCard, RichText, Spinner, ToolCard, toolOutput } from "./parts";
+import { PlacedCard, PreviewCard, RichText, SafetyBadge, Spinner, ToolCard, toolOutput } from "./parts";
 import { SidePanel, type Cart, type Order, type Profile } from "./panel";
 
 const CART_TOOLS = new Set(["add_to_cart", "update_cart_item", "clear_cart", "place_order", "cancel_order"]);
@@ -252,6 +252,7 @@ export function GenieChat() {
                     return (
                       <div key={p.toolCallId}>
                         <ToolCard part={p} />
+                        {out && <SafetyBadge tool={p.toolName} data={out.data} refused={out.isError} />}
                         {ok && p.toolName === "preview_order" && (
                           <PreviewCard
                             data={out.data}
