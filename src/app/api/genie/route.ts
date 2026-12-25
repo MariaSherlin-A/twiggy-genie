@@ -147,17 +147,24 @@ export async function POST(req: Request) {
       vocabulary: await foodVocabulary(),
     });
     const step = orderStep(cart.items, previewId, placedSinceLastPreview(messages));
-    let usedFallback = false;
-    const { model, info } = genieModel((e) => {
-      usedFallback = true;
-      console.warn("genie: primary model failed, using fallback", e instanceof Error ? e.message : e);
+    const { model, served } = genieModel((e, next) => {
+      console.warn(`genie: model failed, trying ${next}`, e instanceof Error ? e.message : e);
     });
+    // For the trace and the eval report: which models answered, and how many calls.
+    const usedModels = new Set<string>();
+    let modelCalls = 0;
+    const started = Date.now();
 
     const system = geniePrompt(user, { cart, askedClarifyingLastTurn: askedLastTurn, plan, step, language: replyLanguage(text) });
     const result = streamText({
       model,
       system,
       temperature: TEMPERATURE,
+      maxRetries: 1, // the model chain already moves on to the next model
+      onStepFinish: () => {
+        modelCalls++;
+        usedModels.add(served());
+      },
       messages: await convertToModelMessages(messages, { ignoreIncompleteToolCalls: true }),
       tools,
       // "ask" → no tools: the reply can only be the one question.
@@ -191,7 +198,15 @@ export async function POST(req: Request) {
 
     return result.toUIMessageStreamResponse({
       messageMetadata: ({ part }) =>
-        part.type === "finish" ? { model: usedFallback ? info.fallback : (info.primary ?? info.fallback) } : undefined,
+        part.type === "finish"
+          ? {
+              model: [...usedModels].join(", ") || served(),
+              modelCalls,
+              inputTokens: part.totalUsage?.inputTokens ?? null,
+              outputTokens: part.totalUsage?.outputTokens ?? null,
+              ms: Date.now() - started,
+            }
+          : undefined,
       onError: (error) => {
         const m = error instanceof Error ? error.message : String(error);
         // The AI provider's own rate limit (for example Groq's free plan): say so plainly.
