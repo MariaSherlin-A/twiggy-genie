@@ -1,0 +1,29 @@
+name: Live smoke test
+
+# Once a day (and on demand) run the commerce and MCP smoke tests against the
+# live link, so a broken deploy is noticed before the judges notice it.
+on:
+  schedule:
+    - cron: "0 3 * * *" # 08:30 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      APP_URL: https://twiggy-genie-five-indol.vercel.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Commerce API smoke
+        run: npm run smoke -- "$APP_URL"
+      - name: MCP smoke
+        run: npm run smoke:mcp -- "$APP_URL"
