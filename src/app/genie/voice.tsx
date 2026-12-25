@@ -1,8 +1,13 @@
 "use client";
-// Voice input with the browser's own speech recognition (Chrome, Edge, Safari).
-// Speech is turned into text in the composer; nothing is sent until the user
-// presses Send, so a misheard word never places or changes an order.
-import { useRef, useState, useSyncExternalStore } from "react";
+// Voice input. Tap the mic, speak, tap again (or stop after 20 s): the clip is
+// recorded in the browser (MediaRecorder) and turned into text by Whisper on
+// the server (/api/voice), which handles Indian English and Hinglish well. The
+// browser's own speech recognition failed quietly on some machines, so it is
+// only a fallback where recording isn't possible. Either way the text only
+// fills the message box: nothing is sent until the user presses Send, so a
+// misheard word never places or changes an order. Every state is shown on
+// screen, not in a tooltip.
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { speakable } from "@/lib/genie/speakable";
 
 type Recognition = {
@@ -21,69 +26,168 @@ function recognitionClass(): (new () => Recognition) | null {
   const w = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
+const canRecord = () => typeof window !== "undefined" && typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
 
 const noop = () => () => {};
+const MAX_MS = 20_000;
+
+type Phase = "idle" | "listening" | "working" | "problem";
+
+function micProblem(e: unknown): string {
+  const name = (e as { name?: string; error?: string })?.name ?? (e as { error?: string })?.error ?? "";
+  if (/NotAllowed|not-allowed|Security|service-not-allowed/i.test(name))
+    return "Microphone is blocked. Click the lock icon in the address bar, allow the microphone, then try again.";
+  if (/NotFound|audio-capture/i.test(name)) return "No microphone found. Plug one in or type instead.";
+  if (/no-speech/i.test(name)) return "Didn't hear anything. Tap the mic and speak a little louder.";
+  return "Voice input didn't work this time. Try again, or type.";
+}
 
 export function VoiceButton({ onText, disabled }: { onText: (text: string) => void; disabled?: boolean }) {
-  const supported = useSyncExternalStore(noop, () => recognitionClass() !== null, () => false);
-  const [listening, setListening] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const rec = useRef<Recognition | null>(null);
+  const supported = useSyncExternalStore(noop, () => canRecord() || recognitionClass() !== null, () => false);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [message, setMessage] = useState("");
+  const [seconds, setSeconds] = useState(0);
+  const stopRef = useRef<() => void>(() => {});
+  const timers = useRef<number[]>([]);
+
+  const clearTimers = () => {
+    timers.current.forEach((t) => window.clearTimeout(t));
+    timers.current = [];
+  };
+  useEffect(() => () => {
+    clearTimers();
+    stopRef.current();
+  }, []);
 
   if (!supported) return null;
 
-  function toggle() {
-    if (listening) {
-      rec.current?.stop();
+  function fail(e: unknown) {
+    clearTimers();
+    setPhase("problem");
+    setMessage(micProblem(e));
+    timers.current.push(window.setTimeout(() => setPhase((p) => (p === "problem" ? "idle" : p)), 8000));
+  }
+
+  async function startRecording() {
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      fail(e);
       return;
     }
+    const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
+    const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    const chunks: Blob[] = [];
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      clearTimers();
+      const blob = new Blob(chunks, { type: (rec.mimeType || "audio/webm").split(";")[0] });
+      if (blob.size < 1000) return fail({ error: "no-speech" });
+      setPhase("working");
+      setMessage("Turning your words into text…");
+      try {
+        const r = await fetch("/api/voice", { method: "POST", headers: { "content-type": blob.type }, body: blob });
+        const j = (await r.json().catch(() => ({}))) as { text?: string; message?: string };
+        if (!r.ok) {
+          setPhase("problem");
+          setMessage(j.message ? j.message[0].toUpperCase() + j.message.slice(1) + "." : "Voice input didn't work this time. Try again, or type.");
+          timers.current.push(window.setTimeout(() => setPhase((p) => (p === "problem" ? "idle" : p)), 8000));
+          return;
+        }
+        if (!j.text) return fail({ error: "no-speech" });
+        onText(j.text);
+        setPhase("idle");
+      } catch (e) {
+        fail(e);
+      }
+    };
+    stopRef.current = () => rec.state === "recording" && rec.stop();
+    rec.start();
+    setPhase("listening");
+    setMessage("Listening… tap the mic again when you're done");
+    setSeconds(0);
+    const started = Date.now();
+    const tick = () => {
+      setSeconds(Math.floor((Date.now() - started) / 1000));
+      if (Date.now() - started >= MAX_MS) stopRef.current();
+      else timers.current.push(window.setTimeout(tick, 250));
+    };
+    timers.current.push(window.setTimeout(tick, 250));
+  }
+
+  function startRecognition() {
     const Ctor = recognitionClass();
     if (!Ctor) return;
     const r = new Ctor();
-    r.lang = "en-IN"; // Indian English; also copes with common Hinglish food words
+    r.lang = "en-IN";
     r.interimResults = true;
     r.continuous = false;
+    let heard = "";
     r.onresult = (e) => {
-      const text = Array.from(e.results)
-        .map((res) => res[0]?.transcript ?? "")
-        .join("")
-        .trim();
-      if (text) onText(text);
+      heard = Array.from(e.results).map((res) => res[0]?.transcript ?? "").join("").trim();
+      if (heard) setMessage(`“${heard}”`);
     };
-    r.onerror = (e) => {
-      setProblem(e.error === "not-allowed" ? "Microphone access was blocked" : e.error === "no-speech" ? "Didn't catch that, try again" : "Voice input stopped");
+    r.onerror = (e) => fail(e);
+    r.onend = () => {
+      if (heard) {
+        onText(heard);
+        setPhase("idle");
+      } else setPhase((p) => (p === "listening" ? "idle" : p));
     };
-    r.onend = () => setListening(false);
-    rec.current = r;
-    setProblem(null);
-    setListening(true);
+    stopRef.current = () => r.stop();
+    setPhase("listening");
+    setMessage("Listening…");
     try {
       r.start();
-    } catch {
-      setListening(false);
+    } catch (e) {
+      fail(e);
     }
   }
 
+  function toggle() {
+    if (phase === "listening") return stopRef.current();
+    if (phase === "working") return;
+    if (canRecord()) void startRecording();
+    else startRecognition();
+  }
+
+  const listening = phase === "listening";
   return (
-    <>
+    <div className="relative shrink-0">
       <button
         type="button"
         onClick={toggle}
-        disabled={disabled}
-        aria-label={listening ? "Stop listening" : "Speak your order"}
+        disabled={disabled || phase === "working"}
+        aria-label={listening ? "Stop recording" : "Speak your order"}
         aria-pressed={listening}
-        title={problem ?? (listening ? "Listening… tap to stop" : "Speak instead of typing")}
-        className={`flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40 ${listening ? "animate-pulse bg-danger-soft" : "hover:bg-chip"}`}
+        className={`relative flex size-11 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${
+          listening ? "bg-danger text-white" : "text-muted hover:bg-chip hover:text-ink"
+        }`}
       >
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
-          <rect x="6.5" y="2" width="5" height="9" rx="2.5" fill="none" stroke={listening ? "#ff8a7a" : "#9aa7a0"} strokeWidth="1.6" />
-          <path d="M4 8.5a5 5 0 0010 0M9 13.5V16" stroke={listening ? "#ff8a7a" : "#9aa7a0"} strokeWidth="1.6" fill="none" strokeLinecap="round" />
+        {listening && <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-danger/40" />}
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden className="relative">
+          <rect x="6.5" y="2" width="5" height="9" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M4 8.5a5 5 0 0010 0M9 13.5V16" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" />
         </svg>
       </button>
-      <span role="status" aria-live="polite" className="sr-only">
-        {listening ? "Listening" : problem ?? ""}
-      </span>
-    </>
+      {phase !== "idle" && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`absolute bottom-full left-0 z-20 mb-3 w-72 rounded-2xl border px-4 py-3 text-sm shadow-lg ${
+            phase === "problem" ? "border-danger/40 bg-danger-soft" : "border-line bg-surface"
+          }`}
+        >
+          <p className="flex items-center gap-2 font-medium">
+            {listening && <span className="size-2 animate-pulse rounded-full bg-danger" aria-hidden />}
+            {listening ? `Recording ${seconds}s` : phase === "working" ? "One moment" : "Voice input"}
+          </p>
+          <p className="mt-1 text-muted">{message}</p>
+        </div>
+      )}
+    </div>
   );
 }
 
