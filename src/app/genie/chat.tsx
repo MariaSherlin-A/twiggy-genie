@@ -11,12 +11,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { currentPreviewId } from "@/lib/genie/turn";
 import { PlacedCard, PreviewCard, RichText, SafetyBadge, Spinner, ToolCard, toolOutput } from "./parts";
 import { SidePanel, type Cart, type Order, type Profile } from "./panel";
-import { VoiceButton } from "./voice";
+import { SpeakToggle, VoiceButton, speak, useSpeakSetting } from "./voice";
 import { mealNow } from "@/lib/genie/meal";
 
 const CART_TOOLS = new Set(["add_to_cart", "update_cart_item", "clear_cart", "place_order", "cancel_order"]);
 
-function suggestions(p: Profile | null): string[] {
+function suggestions(p: Profile | null, weatherIdea: string | null): string[] {
   if (!p) return [];
   const budget = p.budget ? ` under ₹${p.budget}` : " under ₹300";
   const { idea } = mealNow();
@@ -24,6 +24,8 @@ function suggestions(p: Profile | null): string[] {
   const usual = p.usual?.can_reorder ? [`${p.usual.kind === "usual" ? "My usual" : "Same as last time"} from ${p.usual.restaurant.name}`] : [];
   return [
     ...usual,
+    // Plan G17: the weather where they are, when it calls for something (rain, heat, cold).
+    ...(weatherIdea ? [weatherIdea] : []),
     idea + budget,
     p.diet === "jain" ? "A Jain-friendly thali" : "Best rated biryani near me",
     "What's in my cart?",
@@ -69,6 +71,30 @@ export function GenieChat() {
     transport: new DefaultChatTransport({ api: "/api/genie" }),
   });
   const busy = status === "submitted" || status === "streaming";
+
+  // Plan G17: a food idea for the weather at their delivery area.
+  const [weatherIdea, setWeatherIdea] = useState<string | null>(null);
+  useEffect(() => {
+    if (!profile) return;
+    let cancelled = false;
+    fetch("/api/weather")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => !cancelled && setWeatherIdea(j?.idea ?? null))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [profile]);
+
+  // Plan G17: read each finished reply aloud when the user turned that on.
+  const [speakOn] = useSpeakSetting();
+  const spoken = useRef<string | null>(null);
+  useEffect(() => {
+    const last = messages.at(-1);
+    if (status !== "ready" || !last || last.role !== "assistant" || spoken.current === last.id) return;
+    spoken.current = last.id;
+    if (speakOn) speak(last.parts.map((p) => (p.type === "text" ? p.text : "")).join(" "));
+  }, [status, messages, speakOn]);
 
   useEffect(() => {
     let cancelled = false;
@@ -218,6 +244,7 @@ export function GenieChat() {
           </div>
           <div className="flex items-center gap-2 md:gap-4">
             <span className="hidden text-[13px] text-muted md:inline">{profileLine && `Ordering for ${profileLine}`}</span>
+            <SpeakToggle />
             {messages.length > 0 && (
               <button onClick={() => { stop(); setMessages([]); clearError(); }} className="min-h-11 rounded-full border border-line-strong px-4 text-[13px] font-semibold hover:border-accent">
                 New chat
@@ -244,7 +271,7 @@ export function GenieChat() {
                 </div>
                 {profile ? (
                   <div className="flex flex-wrap gap-2">
-                    {suggestions(profile).map((s) => (
+                    {suggestions(profile, weatherIdea).slice(0, 5).map((s) => (
                       <button key={s} onClick={() => send(s)} className="min-h-11 rounded-full border border-line-strong px-4 text-left text-sm hover:border-accent">
                         {s}
                       </button>
