@@ -23,7 +23,7 @@
 // Cost: set EVAL_INR_PER_M_IN / EVAL_INR_PER_M_OUT (₹ per million tokens) to
 // price the run; otherwise the report gives tokens and says the plan was free.
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chat, evalUser } from "./lib/genie-client.mjs";
 import { catalogue, grade, summarise } from "./lib/eval-grade.mjs";
@@ -57,7 +57,11 @@ const file = join(dir, "results.json");
 const run = existsSync(file)
   ? JSON.parse(readFileSync(file, "utf8"))
   : { label: flag("label", "run"), started: new Date().toISOString(), target: B, commit: commit + (dirty ? " (uncommitted changes)" : ""), results: [] };
-const save = () => writeFileSync(file, JSON.stringify(run, null, 2));
+// Write to a temp file, then rename: a crash mid-write (e.g. a full disk) keeps the last good results.json.
+const save = () => {
+  writeFileSync(file + ".tmp", JSON.stringify(run, null, 2));
+  renameSync(file + ".tmp", file);
+};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const api = async (token, path) => (await fetch(new URL(path, B), { headers: { authorization: `Bearer ${token}` } })).json();
