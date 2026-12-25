@@ -11,9 +11,9 @@ How to re-check: `npm test` (171 unit tests, which also run inside `npm run buil
 |---|---|---|---|
 | 0.1 | Public repo, frequent clear commits | ✅ | Several commits a day on `main`, one per change (rate limits, demo copies, cleanup, safety badge, voice, CI and docs are separate commits on 25 Dec) |
 | 0.2 | Contract freeze: 8 tool names, `/mcp`, `/api/eval/token` exact, with a test | ✅ | `src/lib/contract.test.ts`, `scripts/smoke-mcp.mjs` |
-| 0.3 | Deploy on day 1; every push goes live; test the live link nightly | 🟡 | Only the G2 build is live. Vercel's GitHub app isn't connected, and later goals haven't been deployed yet |
+| 0.3 | Deploy on day 1; every push goes live; test the live link nightly | 🟡 | Everything up to the 25 Dec fixes is live (deployed with the Vercel CLI; smoke 41/41 and MCP smoke 20/20 pass on the live link). The daily live smoke test runs from GitHub Actions. Pushes don't deploy by themselves yet, because Vercel's GitHub app isn't connected |
 | 0.4 | `.env` ignored before the first commit; secret scan before submitting | 🟡 | `.env*` is ignored and each commit is grep-scanned for the database password. gitleaks runs at G19 |
-| 0.5 | Build → test → deploy → commit, one feature at a time | 🟡 | Build, test and commit happen every goal; deploy is missing (see 0.3) |
+| 0.5 | Build → test → deploy → commit, one feature at a time | ✅ | Build, test, commit, deploy, then the smoke tests against the live link |
 | 0.6 | M1–M6 before good-to-haves | ✅ | Bonus work (voice, meal-time suggestions) started only after M1–M5 were done; M6 evals still wait on an AI key |
 | 0.7 | Daily explain-back + AI usage log | 🟡 | The AI usage log is kept in the README; the explain-back is yours |
 
@@ -55,7 +55,7 @@ How to re-check: `npm test` (171 unit tests, which also run inside `npm run buil
 | 4.2 | Tools never crash: `{ok:false, code, message, suggestion}` | ✅ | `refusalJSON` in `errors.ts`; unexpected errors become `code: "internal"`. REST errors use the same shape |
 | 4.3 | Ticket row: user + cart fingerprint + total + 10-min expiry + single use | ✅ | `order_previews.cart_fingerprint`; `placeOrder` checks all five |
 | 4.4 | Tool descriptions written for any AI | ✅ | Server `instructions` plus each tool's description |
-| 4.5 | Test in MCP Inspector + Claude Desktop before Genie | 🟡 | MCP Inspector (CLI): a full order placed and tracked, transcript in `docs/proof/inspector-order.md` (`npm run proof:inspector`). `/connect` gives the Claude Desktop config. **Claude Desktop screenshots still to do (you)** |
+| 4.5 | Test in MCP Inspector + Claude Desktop before Genie | 🟡 | MCP Inspector (CLI): a full order placed and tracked **on the live link**, transcript in `docs/proof/inspector-order.md` (`npm run proof:inspector`). `/connect` gives the Claude Desktop config. **Claude Desktop screenshots still to do (you)** |
 
 ## Stage 5: Safety locks
 
