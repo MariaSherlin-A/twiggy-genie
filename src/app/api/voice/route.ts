@@ -8,6 +8,15 @@ import { experimental_transcribe as transcribe } from "ai";
 import { currentUser } from "@/lib/auth";
 import { jsonError } from "@/lib/http";
 import { clientIp, limited } from "@/lib/ratelimit";
+import { catalogue } from "@/lib/commerce/catalogue";
+import { fixFoodWords, menuWords } from "@/lib/genie/voice-fix";
+
+let vocabulary: Promise<string[]> | undefined;
+function menuVocabulary() {
+  vocabulary ??= catalogue().then((c) => menuWords([...c.dishes.values()].map((d) => d.name)));
+  vocabulary.catch(() => (vocabulary = undefined));
+  return vocabulary;
+}
 
 export const maxDuration = 30;
 
@@ -31,14 +40,21 @@ export async function POST(req: Request) {
 
   try {
     const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
+    const vocab = await menuVocabulary().catch(() => [] as string[]);
     const result = await transcribe({
       model: groq.transcription("whisper-large-v3-turbo"),
       audio,
-      // A food-ordering hint helps with dish names and Hinglish.
-      providerOptions: { groq: { prompt: "Food order in India: biryani, paneer, dosa, idli, thali, chaat, jain, veg, no onion garlic, under 300 rupees." } },
+      // English (Latin letters) even for Hinglish, plus the menu's own dish words as spelling hints.
+      providerOptions: {
+        groq: {
+          language: "en",
+          prompt: `A food order in India, in English or Hinglish. Menu words: ${vocab.join(", ").slice(0, 700)}. Example: "I want paneer biryani under 300 rupees, no onion."`,
+        },
+      },
       abortSignal: AbortSignal.timeout(20_000),
     });
-    return Response.json({ text: result.text.trim() });
+    // Whatever still came out spelt by sound ("panir") gets the menu's spelling back.
+    return Response.json({ text: fixFoodWords(result.text.trim(), vocab) });
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);
     console.error("voice transcription failed", m);
