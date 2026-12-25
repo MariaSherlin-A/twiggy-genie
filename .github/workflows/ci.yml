@@ -19,6 +19,9 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      # RouteContext / LayoutProps are generated into .next/types, which a fresh checkout lacks
+      - name: Generate Next.js route types
+        run: npx next typegen
       - name: Type check
         run: npx tsc --noEmit
       - name: Lint
