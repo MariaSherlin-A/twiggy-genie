@@ -175,10 +175,14 @@ export async function searchRestaurants(user: User, input: SearchInput) {
       }
     }
     pool.sort((a, b) => b.d.rating - a.d.rating || a.d.price - b.d.price);
+    // One per restaurant and one per dish ("Rasmalai (Large)" and "Rasmalai" count once), for real variety.
     const seen = new Set<string>();
+    const seenDish = new Set<string>();
     for (const p of pool) {
-      if (seen.has(p.r.id)) continue;
+      const base = p.d.name.replace(/\s*\(.*\)\s*$/, "").toLowerCase();
+      if (seen.has(p.r.id) || seenDish.has(base)) continue;
       seen.add(p.r.id);
+      seenDish.add(base);
       alternatives.push({ ...dishView(p.d, p.km), restaurant_id: p.r.id, restaurant: p.r.name });
       if (alternatives.length === 4) break;
     }
