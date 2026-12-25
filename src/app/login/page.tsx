@@ -1,10 +1,10 @@
 "use client";
-// Login (Night market design). Demo people first: one click logs in as a
-// seeded test user so anyone can try Genie with a real profile.
+// Login (Night market design). Demo people first: one click creates a fresh
+// copy of that profile and logs in, so judges never share a cart.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { DEMO_PASSWORD, PERSONAS } from "@/lib/personas";
+import { PERSONAS } from "@/lib/personas";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,13 +13,13 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  async function login(e: string, p: string) {
-    setBusy(e);
+  async function login(e: string, p: string, persona?: string) {
+    setBusy(persona ?? e);
     setError(null);
-    const res = await fetch("/api/auth/login", {
+    const res = await fetch(persona ? "/api/demo/login" : "/api/auth/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: e, password: p }),
+      body: JSON.stringify(persona ? { persona } : { email: e, password: p }),
     }).catch(() => null);
     if (res?.ok) return router.push("/genie");
     setBusy(null);
@@ -37,20 +37,21 @@ export default function LoginPage() {
 
       <section className="flex flex-col gap-3">
         <h1 className="font-display text-2xl font-bold tracking-tight">Try it as a demo person</h1>
-        <p className="text-sm text-muted">Each has a different diet, allergy and city, so Genie shows different food. One click, no sign-up.</p>
+        <p className="text-sm text-muted">
+          Each has a different diet, allergy and city, so Genie shows different food. One click gives you your own fresh copy: no sign-up, and nobody else&apos;s cart.
+        </p>
         <ul className="flex flex-col gap-2">
           {PERSONAS.map((t) => (
             <li key={t.email}>
               <button
                 disabled={!!busy}
-                onClick={() => void login(t.email, DEMO_PASSWORD)}
+                onClick={() => void login("", "", t.id)}
                 className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left hover:border-accent disabled:opacity-60"
               >
                 <span className="flex-1">
                   <span className="block font-semibold">{t.label}</span>
-                  <span className="block font-mono text-xs text-muted">{t.email}</span>
                 </span>
-                {busy === t.email && spinner}
+                {busy === t.id && spinner}
               </button>
             </li>
           ))}

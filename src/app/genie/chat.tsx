@@ -9,7 +9,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { currentPreviewId } from "@/lib/genie/turn";
-import { DEMO_PASSWORD } from "@/lib/personas";
 import { PlacedCard, PreviewCard, RichText, Spinner, ToolCard, toolOutput } from "./parts";
 import { SidePanel, type Cart, type Order, type Profile } from "./panel";
 
@@ -131,12 +130,12 @@ export function GenieChat() {
     setInput("");
   }
 
-  async function switchPersona(email: string) {
-    setSwitching(email);
-    const r = await fetch("/api/auth/login", {
+  async function switchPersona(persona: string) {
+    setSwitching(persona);
+    const r = await fetch("/api/demo/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, password: DEMO_PASSWORD }),
+      body: JSON.stringify({ persona }),
     });
     setSwitching(null);
     if (!r.ok) return;

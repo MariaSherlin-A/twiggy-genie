@@ -57,7 +57,7 @@ A logged-in user can also create a token for their own account on the [`/connect
 
 ## Test logins
 
-Password for all: `twiggy-demo-2026` (public demo accounts).
+The one-click demo people on `/login` create a **fresh copy** of these profiles each time (a test user, removed after 48 h), so judges never share a cart. The fixed accounts below still work with the password `twiggy-demo-2026` (public on purpose).
 
 | Email | City | Diet | Allergens |
 |---|---|---|---|

@@ -69,7 +69,7 @@ export function SidePanel({
   order: Order | null;
   loading: boolean;
   switching: string | null;
-  onPersona: (email: string) => void;
+  onPersona: (persona: string) => void;
 }) {
   const items = cart?.items ?? [];
   const budget = profile?.budget ?? null;
@@ -185,22 +185,22 @@ export function SidePanel({
 
       <section className="flex flex-col gap-2.5">
         <h2 className="font-display text-base font-semibold">Demo people</h2>
-        <p className="text-[13px] text-muted">Switch profile to see the rules change. Starts a new chat.</p>
+        <p className="text-[13px] text-muted">Switch profile to see the rules change. Each switch is a fresh copy and a new chat.</p>
         <div className="flex flex-wrap gap-2">
           {PERSONAS.map((p) => {
-            const active = profile?.email === p.email;
+            const active = profile?.name === p.name || profile?.email === p.email;
             return (
               <button
-                key={p.email}
+                key={p.id}
                 title={p.label}
                 aria-pressed={active}
-                disabled={!!switching || active}
-                onClick={() => onPersona(p.email)}
+                disabled={!!switching}
+                onClick={() => onPersona(p.id)}
                 className={`flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-[13px] font-semibold ${
                   active ? "border-accent bg-accent-soft" : "border-line-strong hover:border-accent disabled:opacity-60"
                 }`}
               >
-                {switching === p.email && <Spinner className="size-3.5" />}
+                {switching === p.id && <Spinner className="size-3.5" />}
                 {p.short}
               </button>
             );
