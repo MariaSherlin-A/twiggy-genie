@@ -19,6 +19,7 @@ import {
   lastUserText,
   placedSinceLastPreview,
   spendLimit,
+  highValueStatus,
 } from "@/lib/genie/turn";
 import { catalogue } from "@/lib/commerce/catalogue";
 import { viewCart } from "@/lib/commerce/cart";
@@ -87,7 +88,10 @@ async function overLimit(user: User, limit: number, name: string, input: unknown
   return `That would make the order ₹${after}, over the ₹${limit} limit the user set in this chat. Pick something cheaper or a smaller quantity, or ask the user whether to go over ₹${limit}.`;
 }
 
-function guardTools(tools: ToolSet, gate: { previewId: string | null; userSaidYes: boolean; user: User; limit: number | null }): ToolSet {
+function guardTools(
+  tools: ToolSet,
+  gate: { previewId: string | null; userSaidYes: boolean; user: User; limit: number | null; highValue: { total: number; yesCount: number } | null },
+): ToolSet {
   let previewedThisTurn = false;
   let calls = 0;
   return Object.fromEntries(
@@ -106,6 +110,9 @@ function guardTools(tools: ToolSet, gate: { previewId: string | null; userSaidYe
             }
             if (!gate.userSaidYes) {
               return refusal("await_user_confirmation", "The user's last message is not a clear yes. Ask them to confirm the preview first.");
+            }
+            if (gate.highValue && gate.highValue.yesCount < 2) {
+              return refusal("reconfirm_total_required", `The total is ₹${gate.highValue.total}, above ₹2,000. Ask the user to confirm this amount once more and wait for their reply.`);
             }
             if (id !== gate.previewId) {
               return refusal("confirmation_invalid", `Use the confirmation id the user just agreed to: ${gate.previewId}.`);
@@ -161,7 +168,8 @@ export async function POST(req: Request) {
     const text = lastUserText(messages);
     const saidYes = isYes(text);
     const limit = spendLimit(messages);
-    const tools = guardTools(await mcp.tools(), { previewId, userSaidYes: saidYes, user, limit });
+    const highValue = previewId ? highValueStatus(messages) : null;
+    const tools = guardTools(await mcp.tools(), { previewId, userSaidYes: saidYes, user, limit, highValue });
     const cart = await viewCart(user); // rule 6.3: the live cart, every turn
     const askedLastTurn = askedClarifyingLastTurn(messages);
 
@@ -174,6 +182,7 @@ export async function POST(req: Request) {
       askedLastTurn,
       lastReplyHadOptions: lastReplyHadOptions(messages),
       vocabulary: await foodVocabulary(),
+      highValue,
     });
     const step = orderStep(cart.items, previewId, placedSinceLastPreview(messages));
     const { model, served } = genieModel((e, next) => {

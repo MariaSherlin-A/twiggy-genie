@@ -133,3 +133,28 @@ export function spendLimit(messages: UIMessage[]): number | null {
   }
   return null;
 }
+
+/**
+ * Rule 5.3: if the current preview is above ₹2,000 (requires_total_reconfirmation),
+ * its total and how many plain yeses the user has sent since it, this message
+ * included. Null when there is no current high-value preview.
+ */
+export function highValueStatus(messages: UIMessage[]): { total: number; yesCount: number } | null {
+  let preview: { total: number; at: number } | null = null;
+  messages.forEach((m, i) => {
+    if (m.role !== "assistant") return;
+    for (const p of m.parts as ToolPart[]) {
+      const r = toolResult(p);
+      if (!r || !r.ok) continue;
+      if (r.name === "preview_order")
+        preview = r.data.requires_total_reconfirmation ? { total: Number(r.data.total), at: i } : null;
+      else if (CART_CHANGES.has(r.name)) preview = null;
+    }
+  });
+  if (!preview) return null;
+  const { total, at } = preview as { total: number; at: number };
+  const yesCount = messages
+    .slice(at + 1)
+    .filter((m) => m.role === "user" && isYes(m.parts.map((p) => (p.type === "text" ? p.text : "")).join(" "))).length;
+  return { total, yesCount };
+}

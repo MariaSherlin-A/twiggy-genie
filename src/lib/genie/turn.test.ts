@@ -68,3 +68,38 @@ describe("askedClarifyingLastTurn", () => {
 it("lastUserText reads the latest user message", () => {
   expect(lastUserText([user("first"), say("q?"), user("haan")])).toBe("haan");
 });
+
+describe("highValueStatus (rule 5.3, eval intent 5)", async () => {
+  const { highValueStatus } = await import("./turn");
+  const big = tool("preview_order", { ok: true, confirmation_id: "CNF-BIG", total: 2720, requires_total_reconfirmation: true });
+  const small = tool("preview_order", { ok: true, confirmation_id: "CNF-S", total: 544, requires_total_reconfirmation: false });
+  it("is null for a normal preview", () => {
+    expect(highValueStatus([user("2 dosas"), small, user("yes")])).toBeNull();
+  });
+  it("counts the yeses since a high-value preview", () => {
+    expect(highValueStatus([user("10 pulaos"), big, user("yes")])).toEqual({ total: 2720, yesCount: 1 });
+    expect(highValueStatus([user("10 pulaos"), big, user("yes"), say("That's ₹2,720. Shall I place it?"), user("yes, confirm")])).toEqual({
+      total: 2720,
+      yesCount: 2,
+    });
+  });
+  it("starts again after the cart changes", () => {
+    expect(highValueStatus([big, user("yes"), tool("update_cart_item", { ok: true }), user("yes")])).toBeNull();
+  });
+});
+
+describe("planTurn: the second confirmation above ₹2,000", async () => {
+  const { planTurn } = await import("./checklist");
+  const base = { text: "yes", saidYes: true, cart: [], previewId: "CNF-BIG", askedLastTurn: false, vocabulary: new Set<string>() };
+  it("asks once more on the first yes, with the amount", () => {
+    const p = planTurn({ ...base, highValue: { total: 2720, yesCount: 1 } });
+    expect(p).toMatchObject({ mode: "ask", reason: "reconfirm_total" });
+    expect(p.note).toContain("₹2,720");
+  });
+  it("places on the second yes", () => {
+    expect(planTurn({ ...base, highValue: { total: 2720, yesCount: 2 } })).toMatchObject({ mode: "act", kind: "confirm" });
+  });
+  it("asks again even if the user asked a question last turn (never skipped)", () => {
+    expect(planTurn({ ...base, askedLastTurn: true, highValue: { total: 2720, yesCount: 1 } })).toMatchObject({ mode: "ask" });
+  });
+});

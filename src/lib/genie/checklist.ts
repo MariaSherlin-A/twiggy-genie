@@ -13,7 +13,7 @@ export type CartItem = { dish_id: string; name: string; quantity: number; price:
 export type OrderStep = "browsing" | "cart" | "previewed" | "placed";
 
 export type Plan =
-  | { mode: "ask"; reason: "vague_request" | "nothing_to_change" | "which_item"; options: string[]; note: string }
+  | { mode: "ask"; reason: "vague_request" | "nothing_to_change" | "which_item" | "reconfirm_total"; options: string[]; note: string }
   | { mode: "act"; kind: "confirm"; confirmationId: string; note: string }
   | { mode: "act"; kind: "nothing_to_confirm" | "edit" | "swap" | "request" | "other"; note: string };
 
@@ -112,6 +112,8 @@ export function planTurn(input: {
   /** Genie's last reply listed numbered options, so "2" means option 2. */
   lastReplyHadOptions?: boolean;
   vocabulary: Set<string>;
+  /** The current preview is above ₹2,000: its total and the user's yeses since it. */
+  highValue?: { total: number; yesCount: number } | null;
 }): Plan {
   const { text, saidYes, cart, previewId, askedLastTurn, vocabulary } = input;
   const t = normalise(text);
@@ -123,6 +125,17 @@ export function planTurn(input: {
 
   // 1. A yes.
   if (saidYes) {
+    // Rule 5.3: above ₹2,000 the first yes gets one more question with the amount;
+    // only a second yes places the order (with confirm_total). Never skipped.
+    if (previewId && input.highValue && input.highValue.yesCount < 2) {
+      const amount = "₹" + input.highValue.total.toLocaleString("en-IN");
+      return {
+        mode: "ask",
+        reason: "reconfirm_total",
+        options: [],
+        note: `The total is ${amount}, above ₹2,000. Don't place the order yet. Ask ONE short question: confirm the amount ${amount} once more (for example "That's ${amount} in total. Shall I place it?").`,
+      };
+    }
     if (previewId)
       return {
         mode: "act",
