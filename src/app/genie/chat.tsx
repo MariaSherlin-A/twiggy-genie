@@ -44,6 +44,8 @@ function friendly(err: Error): { text: string; retry: boolean } {
   if (/not configured|API key/i.test(msg))
     return { text: "Genie's AI model isn't switched on for this server yet. You can still order through Claude Desktop or Cursor from the Connect page.", retry: false };
   if (/too long/i.test(msg)) return { text: "This chat has got long. Start a new chat to keep going.", retry: false };
+  if (/today's allowance/i.test(msg))
+    return { text: "Genie's free AI plan has used today's allowance; it refills through the day. Your cart is saved, and the shop still works meanwhile: the cart panel here, or ordering through Claude Desktop or Cursor from the Connect page (no AI allowance needed).", retry: true };
   if (/busy|too many/i.test(msg)) return { text: "Genie is busy right now. Please try again in a few minutes; your cart is saved.", retry: true };
   if (/fetch|network|Failed to/i.test(msg)) return { text: "Couldn't reach Twiggy. Check your connection and try again.", retry: true };
   return { text: "Genie couldn't finish that reply. Your cart is unchanged; try again.", retry: true };

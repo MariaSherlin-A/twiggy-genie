@@ -4,7 +4,8 @@
 // guardrails are identical to /mcp.
 import { createMCPClient } from "@ai-sdk/mcp";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { convertToModelMessages, stepCountIs, streamText, type ToolSet, type UIMessage } from "ai";
+import { convertToModelMessages, createUIMessageStreamResponse, stepCountIs, streamText, type ToolSet, type UIMessage } from "ai";
+import { ensureReply } from "@/lib/genie/ensure-reply";
 import { currentUser } from "@/lib/auth";
 import type { User } from "@/lib/users";
 import { compactForModel } from "@/lib/genie/compact";
@@ -240,7 +241,8 @@ export async function POST(req: Request) {
       },
     });
 
-    return result.toUIMessageStreamResponse({
+    // ensureReply: a turn that ends with no text gets a short fallback reply, never an empty bubble.
+    const ui = result.toUIMessageStream({
       messageMetadata: ({ part }) =>
         part.type === "finish"
           ? {
@@ -253,12 +255,16 @@ export async function POST(req: Request) {
           : undefined,
       onError: (error) => {
         const m = error instanceof Error ? error.message : String(error);
+        // The free plan's daily allowance (Groq: tokens or requests per day) refills over hours, not a minute.
+        if (/per day|\(TPD\)|\(RPD\)/i.test(m))
+          return "Genie is busy right now: the free AI plan behind Genie has used today's allowance. It refills through the day.";
         // The AI provider's own rate limit (for example Groq's free plan): say so plainly.
         if (/rate.?limit|too many requests|tokens per minute|requests per day|quota/i.test(m))
           return "Genie is busy right now: the AI service's usage limit was reached. Please try again in a minute.";
         return "Genie ran into a problem talking to the AI model. Please try again.";
       },
     });
+    return createUIMessageStreamResponse({ stream: ensureReply(ui) });
   } catch (e) {
     await close();
     throw e;
