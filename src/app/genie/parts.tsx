@@ -3,6 +3,7 @@
 // small, safe text formatter (no HTML is ever injected).
 import type { UIMessage } from "ai";
 import type { ReactNode } from "react";
+import type { Choices } from "@/lib/genie/choices";
 
 export type ToolPart = Extract<UIMessage["parts"][number], { type: "dynamic-tool" }>;
 
@@ -322,5 +323,33 @@ export function SafetyBadge({ tool, data, refused }: { tool: string; data: Recor
         {detail && <span className={refused ? "" : "text-muted"}>{` — ${detail}`}</span>}
       </span>
     </p>
+  );
+}
+
+/** Dropdown of answers under Genie's question (cuisines open in the city, cart items, yes/no), built by the server in code. */
+export function ChoicePicker({ choices, disabled, onPick }: { choices: Choices; disabled?: boolean; onPick: (text: string) => void }) {
+  const id = `choice-${choices.kind}`;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <label htmlFor={id} className="text-sm font-semibold">
+        {choices.label}
+      </label>
+      <select
+        id={id}
+        disabled={disabled}
+        defaultValue=""
+        onChange={(e) => e.target.value && onPick(e.target.value)}
+        className="min-h-11 min-w-56 rounded-xl border border-line-strong bg-surface px-3 text-sm font-medium focus:border-accent disabled:opacity-50"
+      >
+        <option value="" disabled>
+          Choose…
+        </option>
+        {choices.options.map((o) => (
+          <option key={o.label} value={o.send}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }

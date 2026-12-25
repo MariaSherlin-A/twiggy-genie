@@ -6,6 +6,7 @@ import { createMCPClient } from "@ai-sdk/mcp";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { convertToModelMessages, createUIMessageStreamResponse, stepCountIs, streamText, type ToolSet, type UIMessage } from "ai";
 import { ensureReply } from "@/lib/genie/ensure-reply";
+import { askChoices } from "@/lib/genie/choices";
 import { currentUser } from "@/lib/auth";
 import type { User } from "@/lib/users";
 import { compactForModel } from "@/lib/genie/compact";
@@ -191,6 +192,12 @@ export async function POST(req: Request) {
       usual,
     });
     const step = orderStep(cart.items, previewId, placedSinceLastPreview(messages));
+    // Picker under Genie's question (cuisines open in the city, cart items, yes/no), built in code.
+    const choices = askChoices(plan, (await catalogue()).restaurants.values(), user.city);
+    const promptPlan =
+      choices?.kind === "cuisine" && plan.mode === "ask"
+        ? { ...plan, note: `${plan.note} A dropdown under your reply lists the cuisines open in ${user.city} (${choices.options.map((o) => o.label).join(", ")}): ask in one short, friendly sentence what they feel like; you may name two or three of these.` }
+        : plan;
     const { model, served } = genieModel((e, next) => {
       console.warn(`genie: model failed, trying ${next}`, e instanceof Error ? e.message : e);
     });
@@ -199,7 +206,7 @@ export async function POST(req: Request) {
     let modelCalls = 0;
     const started = Date.now();
 
-    const system = geniePrompt(user, { cart, askedClarifyingLastTurn: askedLastTurn, plan, step, language: replyLanguage(text), limit, usual });
+    const system = geniePrompt(user, { cart, askedClarifyingLastTurn: askedLastTurn, plan: promptPlan, step, language: replyLanguage(text), limit, usual });
     const result = streamText({
       model,
       system,
@@ -244,7 +251,11 @@ export async function POST(req: Request) {
     // ensureReply: a turn that ends with no text gets a short fallback reply, never an empty bubble.
     const ui = result.toUIMessageStream({
       messageMetadata: ({ part }) =>
-        part.type === "finish"
+        part.type === "start"
+          ? choices
+            ? { choices }
+            : undefined
+          : part.type === "finish"
           ? {
               model: [...usedModels].join(", ") || served(),
               modelCalls,

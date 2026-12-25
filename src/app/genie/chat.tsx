@@ -9,7 +9,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { currentPreviewId } from "@/lib/genie/turn";
-import { PlacedCard, PreviewCard, RichText, SafetyBadge, Spinner, ToolCard, toolOutput } from "./parts";
+import { ChoicePicker, PlacedCard, PreviewCard, RichText, SafetyBadge, Spinner, ToolCard, toolOutput } from "./parts";
+import type { Choices } from "@/lib/genie/choices";
 import { SidePanel, type Cart, type Order, type Profile } from "./panel";
 import { SpeakToggle, VoiceButton, speak, useSpeakSetting } from "./voice";
 import { mealNow } from "@/lib/genie/meal";
@@ -323,6 +324,9 @@ export function GenieChat() {
                       </div>
                     );
                   })}
+                  {m.id === messages.at(-1)?.id && !busy && (m.metadata as { choices?: Choices } | undefined)?.choices && (
+                    <ChoicePicker choices={(m.metadata as { choices: Choices }).choices} onPick={send} />
+                  )}
                   {(m.metadata as { model?: string } | undefined)?.model && (
                     <p className="mt-1 font-mono text-[11px] text-muted">{(m.metadata as { model: string }).model}</p>
                   )}
