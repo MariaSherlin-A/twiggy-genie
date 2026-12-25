@@ -235,14 +235,14 @@ export function SpeakToggle() {
       aria-pressed={on}
       aria-label={on ? "Stop reading replies aloud" : "Read replies aloud"}
       title={on ? "Replies are read aloud" : "Read replies aloud"}
-      className={`flex size-11 items-center justify-center rounded-full border ${on ? "border-accent bg-accent-soft" : "border-line-strong hover:border-accent"}`}
+      className={`flex size-11 items-center justify-center rounded-full border transition ${on ? "border-accent bg-accent-soft text-accent-ink" : "border-line-strong bg-surface text-muted hover:border-accent hover:text-ink"}`}
     >
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
-        <path d="M3 7h3l4-3v10l-4-3H3z" fill="none" stroke={on ? "#c5f04a" : "#9aa7a0"} strokeWidth="1.5" strokeLinejoin="round" />
+        <path d="M3 7h3l4-3v10l-4-3H3z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
         {on ? (
-          <path d="M12.5 6.5a3.5 3.5 0 010 5M14.5 4.5a6.3 6.3 0 010 9" stroke="#c5f04a" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+          <path d="M12.5 6.5a3.5 3.5 0 010 5M14.5 4.5a6.3 6.3 0 010 9" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" />
         ) : (
-          <path d="M12.5 7l3 4M15.5 7l-3 4" stroke="#9aa7a0" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M12.5 7l3 4M15.5 7l-3 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
         )}
       </svg>
     </button>

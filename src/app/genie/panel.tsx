@@ -47,11 +47,11 @@ function Check({ ok, warn, children }: { ok: boolean; warn?: boolean; children: 
   return (
     <li className="flex gap-2.5 text-sm">
       {ok ? (
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-label="passed" role="img" className="mt-0.5 shrink-0"><circle cx="9" cy="9" r="8" fill="#1f3a2a" /><path d="M5.5 9l2.3 2.3L12.5 6.5" stroke="#c5f04a" strokeWidth="1.8" fill="none" /></svg>
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-label="passed" role="img" className="mt-0.5 shrink-0 text-ok"><circle cx="9" cy="9" r="9" className="fill-ok-soft" /><path d="M5.5 9l2.3 2.3L12.5 6.5" stroke="currentColor" strokeWidth="1.9" fill="none" strokeLinecap="round" /></svg>
       ) : warn ? (
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-label="warning" role="img" className="mt-0.5 shrink-0"><circle cx="9" cy="9" r="8" fill="#3a2a12" /><path d="M9 5v5M9 12.5v.5" stroke="#f2a33a" strokeWidth="1.8" strokeLinecap="round" /></svg>
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-label="warning" role="img" className="mt-0.5 shrink-0 text-warn"><circle cx="9" cy="9" r="9" className="fill-warn-soft" /><path d="M9 5v5M9 12.5v.5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" /></svg>
       ) : (
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-label="problem" role="img" className="mt-0.5 shrink-0"><circle cx="9" cy="9" r="8" fill="#3a1d1a" /><path d="M6 6l6 6M12 6l-6 6" stroke="#ff8a7a" strokeWidth="1.6" /></svg>
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-label="problem" role="img" className="mt-0.5 shrink-0 text-danger"><circle cx="9" cy="9" r="9" className="fill-danger-soft" /><path d="M6 6l6 6M12 6l-6 6" stroke="currentColor" strokeWidth="1.7" /></svg>
       )}
       <span>{children}</span>
     </li>
@@ -83,10 +83,10 @@ export function SidePanel({
   const stepIndex = order ? STEPS.indexOf(order.status as (typeof STEPS)[number]) : -1;
 
   return (
-    <div className="flex flex-col gap-7">
-      <section aria-live="polite" className="flex flex-col gap-2.5">
-        <h2 className="flex items-center gap-2 font-display text-base font-semibold">
-          Cart {loading && <Spinner className="size-3.5" />}
+    <div className="flex flex-col gap-4">
+      <section aria-live="polite" className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-4 shadow-card">
+        <h2 className="flex items-center gap-2 font-display text-base font-bold">
+          <span aria-hidden>🛒</span> Your cart {loading && <Spinner className="size-3.5" />}
         </h2>
         {items.length === 0 ? (
           <p className="text-sm text-muted">Empty. Ask Genie for something and it fills up here.</p>
@@ -95,7 +95,7 @@ export function SidePanel({
             <p className="text-[13px] text-muted">{cart?.restaurant?.name}</p>
             <ul className="flex flex-col gap-1">
               {items.map((i) => (
-                <li key={i.dish_id} className="flex justify-between gap-3 text-[15px]">
+                <li key={i.dish_id} className="flex animate-rise justify-between gap-3 text-[15px]">
                   <span>
                     {i.name} × {i.quantity}
                   </span>
@@ -103,7 +103,7 @@ export function SidePanel({
                 </li>
               ))}
             </ul>
-            <p className="flex justify-between border-t border-line pt-2 font-semibold">
+            <p className="flex justify-between border-t border-dashed border-line-strong pt-2 font-display text-lg font-bold">
               <span>Total</span>
               <span>₹{total}</span>
             </p>
@@ -112,8 +112,8 @@ export function SidePanel({
         )}
         {budget !== null && (
           <>
-            <div className="h-1.5 rounded-full bg-line" role="img" aria-label={`₹${total} of ₹${budget} budget used`}>
-              <div className={`h-1.5 rounded-full ${total > budget ? "bg-warn" : "bg-accent"}`} style={{ width: `${pct}%` }} />
+            <div className="h-2 overflow-hidden rounded-full bg-chip" role="img" aria-label={`₹${total} of ₹${budget} budget used`}>
+              <div className={`h-2 rounded-full transition-[width] duration-700 ease-out ${total > budget ? "bg-warn" : "bg-gradient-to-r from-[#20c997] to-[#0ca678]"}`} style={{ width: `${pct}%` }} />
             </div>
             <p className={`text-[13px] ${total > budget ? "text-warn" : "text-muted"}`}>
               ₹{total} of your ₹{budget} budget{total > budget ? `: ₹${total - budget} over` : ""}
@@ -123,8 +123,8 @@ export function SidePanel({
       </section>
 
       {profile && (
-        <section className="flex flex-col gap-2.5">
-          <h2 className="font-display text-base font-semibold">{items.length ? "Safety checks on this cart" : "Checked on every dish"}</h2>
+        <section className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-4 shadow-card">
+          <h2 className="flex items-center gap-2 font-display text-base font-bold"><span aria-hidden>🛡️</span> {items.length ? "Safety checks on this cart" : "Checked on every dish"}</h2>
           <ul className="flex flex-col gap-2">
             {items.length > 0 && issues.length > 0 ? (
               issues.map((s) => (
@@ -161,10 +161,10 @@ export function SidePanel({
       )}
 
       {order && (
-        <section aria-live="polite" className="flex flex-col gap-2.5">
-          <h2 className="flex items-center gap-2 font-display text-base font-semibold">
-            Latest order
-            {live && <span className="size-2 animate-pulse rounded-full bg-accent" aria-hidden />}
+        <section aria-live="polite" className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-4 shadow-card">
+          <h2 className="flex items-center gap-2 font-display text-base font-bold">
+            <span aria-hidden>🛵</span> Latest order
+            {live && <span className="size-2 animate-pulse rounded-full bg-danger" aria-hidden />}
           </h2>
           <p className="text-[13px] text-muted">
             <span className="font-mono">{order.order_id}</span> · {order.restaurant.name} · ₹{order.total}
@@ -175,7 +175,7 @@ export function SidePanel({
             <ol className="flex flex-col gap-1.5">
               {STEPS.map((s, i) => (
                 <li key={s} className={`flex items-center gap-2.5 text-sm ${i <= stepIndex ? "text-ink" : "text-muted"}`}>
-                  <span className={`size-2.5 rounded-full ${i < stepIndex ? "bg-accent" : i === stepIndex ? "bg-accent ring-4 ring-accent-soft" : "bg-line-strong"}`} aria-hidden />
+                  <span className={`size-2.5 rounded-full ${i < stepIndex ? "bg-accent" : i === stepIndex ? "animate-pulse bg-accent ring-4 ring-accent-soft" : "bg-line-strong"}`} aria-hidden />
                   {STEP_LABEL[s]}
                   {i === stepIndex && live && <span className="text-muted">· about {order.minutes_remaining} min to go</span>}
                 </li>
@@ -185,8 +185,8 @@ export function SidePanel({
         </section>
       )}
 
-      <section className="flex flex-col gap-2.5">
-        <h2 className="font-display text-base font-semibold">Demo people</h2>
+      <section className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-4 shadow-card">
+        <h2 className="flex items-center gap-2 font-display text-base font-bold"><span aria-hidden>👥</span> Demo people</h2>
         <p className="text-[13px] text-muted">Switch profile to see the rules change. Each switch is a fresh copy and a new chat.</p>
         <div className="flex flex-wrap gap-2">
           {PERSONAS.map((p) => {
@@ -198,8 +198,8 @@ export function SidePanel({
                 aria-pressed={active}
                 disabled={!!switching}
                 onClick={() => onPersona(p.id)}
-                className={`flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-[13px] font-semibold ${
-                  active ? "border-accent bg-accent-soft" : "border-line-strong hover:border-accent disabled:opacity-60"
+                className={`flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-[13px] font-semibold transition ${
+                  active ? "border-accent bg-accent-soft text-accent-ink" : "border-line-strong bg-surface hover:-translate-y-px hover:border-accent disabled:opacity-60"
                 }`}
               >
                 {switching === p.id && <Spinner className="size-3.5" />}

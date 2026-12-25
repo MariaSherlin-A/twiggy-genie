@@ -14,6 +14,29 @@ import type { Choices } from "@/lib/genie/choices";
 import { SidePanel, type Cart, type Order, type Profile } from "./panel";
 import { SpeakToggle, VoiceButton, speak, useSpeakSetting } from "./voice";
 import { mealNow } from "@/lib/genie/meal";
+import { Backdrop, Logo } from "@/components/brand";
+
+/** A friendly emoji for each suggestion chip. */
+function chipEmoji(s: string): string {
+  if (/usual|last time/i.test(s)) return "🔁";
+  if (/rain|hot|cool|warm|chilly|°C/i.test(s)) return "🌦️";
+  if (/biryani/i.test(s)) return "🍛";
+  if (/thali|jain/i.test(s)) return "🥗";
+  if (/cart/i.test(s)) return "🛒";
+  if (/order/i.test(s)) return "🛵";
+  if (/breakfast/i.test(s)) return "🥞";
+  if (/snack|evening/i.test(s)) return "🥟";
+  return "🍽️";
+}
+
+/** "Good evening, Asha." by the clock in India; "Up late, Asha?" after midnight. */
+function greeting(name: string | null | undefined): string {
+  const h = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date()));
+  const n = name ? name.replace(" (demo)", "") : "";
+  if (h < 5) return n ? `Up late, ${n}?` : "Up late?";
+  const g = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  return n ? `${g}, ${n}.` : `${g}.`;
+}
 
 const CART_TOOLS = new Set(["add_to_cart", "update_cart_item", "clear_cart", "place_order", "cancel_order"]);
 
@@ -214,34 +237,40 @@ export function GenieChat() {
   );
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden">
+    <div className="relative flex h-dvh w-full overflow-hidden">
+      <Backdrop />
       {/* Rail (desktop) */}
-      <nav aria-label="Main" className="hidden w-[76px] shrink-0 flex-col items-center gap-3 border-r border-line py-5 md:flex">
+      <nav aria-label="Main" className="hidden w-[76px] shrink-0 flex-col items-center gap-3 border-r border-line bg-surface/70 py-5 backdrop-blur md:flex">
         <Link href="/" aria-label="Twiggy home">
           <Logo size={36} />
         </Link>
-        <span aria-current="page" title="Genie" className="mt-4 flex size-11 items-center justify-center rounded-xl bg-chip">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden><path d="M3 4h14v9H8l-4 3v-3H3z" stroke="#e8edea" strokeWidth="1.6" fill="none" strokeLinejoin="round" /></svg>
+        <span aria-current="page" title="Genie" className="mt-4 flex size-11 items-center justify-center rounded-xl bg-accent-soft text-accent-ink">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden><path d="M3 4h14v9H8l-4 3v-3H3z" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinejoin="round" /></svg>
           <span className="sr-only">Genie</span>
         </span>
-        <Link href="/connect" title="Connect an assistant" className="flex size-11 items-center justify-center rounded-xl hover:bg-chip">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden><path d="M8 12l4-4M7 9L5 11a2.8 2.8 0 004 4l2-2M13 11l2-2a2.8 2.8 0 00-4-4L9 7" stroke="#9aa7a0" strokeWidth="1.6" fill="none" strokeLinecap="round" /></svg>
+        <Link href="/connect" title="Connect an assistant" className="flex size-11 items-center justify-center rounded-xl text-muted transition hover:bg-chip hover:text-ink">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden><path d="M8 12l4-4M7 9L5 11a2.8 2.8 0 004 4l2-2M13 11l2-2a2.8 2.8 0 00-4-4L9 7" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" /></svg>
           <span className="sr-only">Connect an assistant</span>
         </Link>
-        <button onClick={() => void logout()} title="Log out" className="mt-auto flex size-11 items-center justify-center rounded-xl hover:bg-chip">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden><path d="M12 4h3v12h-3M8 6l-4 4 4 4M4 10h9" stroke="#9aa7a0" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        <button onClick={() => void logout()} title="Log out" className="mt-auto flex size-11 items-center justify-center rounded-xl text-muted transition hover:bg-chip hover:text-ink">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden><path d="M12 4h3v12h-3M8 6l-4 4 4 4M4 10h9" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
           <span className="sr-only">Log out</span>
         </button>
       </nav>
 
       <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 md:px-10 md:py-5">
+        <header className="flex items-center justify-between gap-3 border-b border-line bg-surface/70 px-4 py-3 backdrop-blur md:px-10 md:py-4">
           <div className="flex min-w-0 items-center gap-3">
             <span className="md:hidden">
               <Logo size={30} />
             </span>
             <div className="min-w-0">
-              <h1 className="font-display text-lg font-bold tracking-tight md:text-[22px]">Genie</h1>
+              <h1 className="flex items-center gap-2 font-display text-lg font-bold tracking-tight md:text-[22px]">
+                <span className="brand-gradient-text">Genie</span>
+                <span className="hidden items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 font-sans text-[11px] font-semibold text-ok-ink md:inline-flex">
+                  <span className="size-1.5 animate-pulse rounded-full bg-ok" aria-hidden /> Guardrails on
+                </span>
+              </h1>
               <p className="truncate text-xs text-muted md:hidden">{profileLine}</p>
             </div>
           </div>
@@ -249,14 +278,14 @@ export function GenieChat() {
             <span className="hidden text-[13px] text-muted md:inline">{profileLine && `Ordering for ${profileLine}`}</span>
             <SpeakToggle />
             {messages.length > 0 && (
-              <button onClick={() => { stop(); setMessages([]); clearError(); }} className="min-h-11 rounded-full border border-line-strong px-4 text-[13px] font-semibold hover:border-accent">
+              <button onClick={() => { stop(); setMessages([]); clearError(); }} className="btn-ghost min-h-11 rounded-full px-4 text-[13px] font-semibold">
                 New chat
               </button>
             )}
             <Link href="/connect" className="flex min-h-11 items-center px-1 text-[13px] text-muted md:hidden">
               Connect
             </Link>
-            <button onClick={() => void logout()} className="min-h-11 px-1 text-[13px] text-muted md:hidden">
+            <button onClick={() => void logout()} className="min-h-11 whitespace-nowrap px-1 text-[13px] text-muted md:hidden">
               Log out
             </button>
           </div>
@@ -265,17 +294,27 @@ export function GenieChat() {
         <div className="flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-[800px] flex-col gap-4 px-4 py-6 md:px-10 md:py-7">
             {messages.length === 0 && (
-              <div className="flex flex-col gap-5 pt-[8vh]">
-                <div>
-                  <p className="font-display text-2xl font-bold tracking-tight md:text-3xl">What are you hungry for?</p>
-                  <p className="mt-2 max-w-xl text-muted">
+              <div className="flex flex-col gap-6 pt-[6vh]">
+                <div className="animate-rise">
+                  <span className="inline-block animate-wiggle text-4xl" aria-hidden>👋</span>
+                  <p className="mt-2 font-display text-3xl font-bold tracking-tight md:text-4xl">
+                    {greeting(profile?.name)}
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-bold tracking-tight text-muted md:text-3xl">What are you craving?</p>
+                  <p className="mt-3 max-w-xl text-muted">
                     Genie searches Twiggy for you and only shows dishes that fit your profile. Nothing is ordered until you say yes to a preview.
                   </p>
                 </div>
                 {profile ? (
-                  <div className="flex flex-wrap gap-2">
-                    {suggestions(profile, weatherIdea).slice(0, 5).map((s) => (
-                      <button key={s} onClick={() => send(s)} className="min-h-11 rounded-full border border-line-strong px-4 text-left text-sm hover:border-accent">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {suggestions(profile, weatherIdea).slice(0, 5).map((s, i) => (
+                      <button
+                        key={s}
+                        onClick={() => send(s)}
+                        className="card-lift flex min-h-14 animate-rise items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-left text-sm font-semibold shadow-card"
+                        style={{ animationDelay: `${120 + i * 70}ms` }}
+                      >
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-chip text-xl" aria-hidden>{chipEmoji(s)}</span>
                         {s}
                       </button>
                     ))}
@@ -290,11 +329,13 @@ export function GenieChat() {
 
             {messages.map((m) =>
               m.role === "user" ? (
-                <div key={m.id} className="max-w-[85%] self-end whitespace-pre-wrap rounded-[18px] border border-[#2e3a34] bg-chip px-4 py-3">
+                <div key={m.id} className="max-w-[85%] animate-rise self-end whitespace-pre-wrap rounded-3xl rounded-br-md bg-plum px-4 py-3 text-white shadow-card">
                   {m.parts.map((p) => (p.type === "text" ? p.text : "")).join("")}
                 </div>
               ) : (
-                <div key={m.id} className="leading-relaxed">
+                <div key={m.id} className="flex animate-rise gap-3 leading-relaxed">
+                  <span className="mt-0.5 shrink-0"><Logo size={30} /></span>
+                  <div className="min-w-0 flex-1">
                   {m.parts.map((p, i) => {
                     if (p.type === "text") return <RichText key={i} text={p.text} />;
                     if (p.type !== "dynamic-tool") return null;
@@ -330,14 +371,23 @@ export function GenieChat() {
                   {(m.metadata as { model?: string } | undefined)?.model && (
                     <p className="mt-1 font-mono text-[11px] text-muted">{(m.metadata as { model: string }).model}</p>
                   )}
+                  </div>
                 </div>
               ),
             )}
 
             {status === "submitted" && (
-              <p className="flex items-center gap-2 text-sm text-muted" role="status">
-                <Spinner /> Genie is thinking…
-              </p>
+              <div className="flex animate-rise items-center gap-3" role="status">
+                <Logo size={30} />
+                <span className="flex items-center gap-2 rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-3 shadow-card">
+                  <span className="flex gap-1" aria-hidden>
+                    <span className="size-2 animate-bounce rounded-full bg-accent [animation-delay:-0.3s]" />
+                    <span className="size-2 animate-bounce rounded-full bg-accent [animation-delay:-0.15s]" />
+                    <span className="size-2 animate-bounce rounded-full bg-accent" />
+                  </span>
+                  <span className="text-shimmer text-sm font-semibold">Genie is thinking…</span>
+                </span>
+              </div>
             )}
             {err && (
               <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/40 bg-danger-soft px-4 py-3 text-sm">
@@ -360,7 +410,7 @@ export function GenieChat() {
         {/* Cart bar (phone) */}
         <button
           onClick={() => setSheetOpen(true)}
-          className="mx-4 mb-2.5 flex min-h-11 items-center gap-3 rounded-xl border border-line bg-surface px-4 text-left text-sm lg:hidden"
+          className="mx-4 mb-2.5 flex min-h-12 items-center gap-3 rounded-2xl border border-line bg-surface px-4 text-left text-sm font-semibold shadow-card lg:hidden"
           aria-haspopup="dialog"
         >
           <span className="flex-1">
@@ -368,7 +418,7 @@ export function GenieChat() {
             {order && live && ` · order ${order.status.replaceAll("_", " ")}`}
           </span>
           {profile?.budget ? (
-            <span className="h-1.5 w-20 rounded-full bg-line">
+            <span className="h-1.5 w-20 rounded-full bg-chip">
               <span className={`block h-1.5 rounded-full ${(cart?.total ?? 0) > profile.budget ? "bg-warn" : "bg-accent"}`} style={{ width: `${Math.min(100, Math.round(((cart?.total ?? 0) / profile.budget) * 100))}%` }} />
             </span>
           ) : null}
@@ -382,14 +432,14 @@ export function GenieChat() {
             send(input);
           }}
         >
-          <div className="flex items-center gap-2 rounded-full border border-[#2e3a34] bg-raised py-1.5 pl-5 pr-1.5 focus-within:border-accent">
+          <div className="flex items-center gap-2 rounded-full border border-line-strong bg-surface py-1.5 pl-5 pr-1.5 shadow-lift transition focus-within:border-accent focus-within:ring-4 focus-within:ring-accent-soft">
             <label htmlFor="genie-input" className="sr-only">
               Message Genie
             </label>
             <input
               id="genie-input"
               className="min-h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted focus-visible:outline-none"
-              placeholder="What are you hungry for?"
+              placeholder="Type, speak, or try “something spicy under ₹300”"
               autoComplete="off"
               maxLength={1000}
               value={input}
@@ -397,12 +447,12 @@ export function GenieChat() {
             />
             <VoiceButton onText={setInput} disabled={busy} />
             {busy ? (
-              <button type="button" onClick={() => stop()} aria-label="Stop" className="flex size-11 items-center justify-center rounded-full bg-line">
+              <button type="button" onClick={() => stop()} aria-label="Stop" className="flex size-11 items-center justify-center rounded-full bg-chip">
                 <span className="size-3.5 rounded-sm bg-ink" aria-hidden />
               </button>
             ) : (
-              <button aria-label="Send" disabled={!input.trim()} className="flex size-11 items-center justify-center rounded-full bg-accent disabled:opacity-40">
-                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden><path d="M9 14V4M5 8l4-4 4 4" stroke="#0d1210" strokeWidth="2" fill="none" strokeLinecap="round" /></svg>
+              <button aria-label="Send" disabled={!input.trim()} className="btn-primary flex size-11 items-center justify-center rounded-full disabled:opacity-40">
+                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden><path d="M9 14V4M5 8l4-4 4 4" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" /></svg>
               </button>
             )}
           </div>
@@ -410,7 +460,7 @@ export function GenieChat() {
       </main>
 
       {/* Side panel (desktop) */}
-      <aside className="hidden w-[360px] shrink-0 overflow-y-auto border-l border-line p-6 lg:block">{panel}</aside>
+      <aside className="hidden w-[370px] shrink-0 overflow-y-auto border-l border-line bg-ground/60 p-5 backdrop-blur lg:block">{panel}</aside>
 
       {/* Side panel as a sheet (phone and tablet) */}
       {sheetOpen && (
@@ -421,10 +471,10 @@ export function GenieChat() {
           className="fixed inset-0 z-50 flex flex-col justify-end lg:hidden"
           onKeyDown={(e) => e.key === "Escape" && setSheetOpen(false)}
         >
-          <button aria-label="Close" className="absolute inset-0 bg-black/60" onClick={() => setSheetOpen(false)} />
-          <div className="relative max-h-[85dvh] overflow-y-auto rounded-t-2xl border-t border-line bg-surface p-5">
+          <button aria-label="Close" className="absolute inset-0 bg-plum/40 backdrop-blur-sm" onClick={() => setSheetOpen(false)} />
+          <div className="relative max-h-[85dvh] animate-rise overflow-y-auto rounded-t-3xl border-t border-line bg-ground p-5">
             <div className="mb-4 flex justify-end">
-              <button autoFocus onClick={() => setSheetOpen(false)} className="min-h-11 rounded-full border border-line-strong px-4 text-sm font-semibold">
+              <button autoFocus onClick={() => setSheetOpen(false)} className="btn-ghost min-h-11 rounded-full px-4 text-sm font-semibold">
                 Close
               </button>
             </div>
@@ -436,11 +486,3 @@ export function GenieChat() {
   );
 }
 
-function Logo({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 36 36" aria-hidden>
-      <circle cx="18" cy="18" r="18" fill="#c5f04a" />
-      <path d="M10 22c4-1 5-10 8-10s4 9 8 10" stroke="#0d1210" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-    </svg>
-  );
-}

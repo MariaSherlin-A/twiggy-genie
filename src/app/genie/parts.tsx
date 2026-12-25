@@ -4,6 +4,7 @@
 import type { UIMessage } from "ai";
 import type { ReactNode } from "react";
 import type { Choices } from "@/lib/genie/choices";
+import { Confetti } from "@/components/brand";
 
 export type ToolPart = Extract<UIMessage["parts"][number], { type: "dynamic-tool" }>;
 
@@ -82,23 +83,23 @@ export function ToolCard({ part }: { part: ToolPart }) {
   const args = argSummary(part.input);
 
   return (
-    <details className="group my-2 rounded-xl border border-line bg-[#121815] font-mono text-[12.5px]">
+    <details className="group my-2 animate-rise rounded-2xl border border-line bg-surface font-mono text-[12.5px] shadow-card">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 px-3.5 py-2 [&::-webkit-details-marker]:hidden">
         {!done && !failed ? (
           <Spinner className="size-3.5" />
         ) : failed || refused ? (
-          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden className="shrink-0"><circle cx="7" cy="7" r="6.5" fill="#3a1d1a" /><path d="M4.5 4.5l5 5M9.5 4.5l-5 5" stroke="#ff8a7a" strokeWidth="1.6" /></svg>
+          <svg width="16" height="16" viewBox="0 0 14 14" aria-hidden className="shrink-0 animate-pop text-danger"><circle cx="7" cy="7" r="7" className="fill-danger-soft" /><path d="M4.5 4.5l5 5M9.5 4.5l-5 5" stroke="currentColor" strokeWidth="1.6" /></svg>
         ) : (
-          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden className="shrink-0"><circle cx="7" cy="7" r="6.5" fill="#1f3a2a" /><path d="M4 7l2 2 4-4" stroke="#c5f04a" strokeWidth="1.6" fill="none" /></svg>
+          <svg width="16" height="16" viewBox="0 0 14 14" aria-hidden className="shrink-0 animate-pop text-ok"><circle cx="7" cy="7" r="7" className="fill-ok-soft" /><path d="M4 7l2 2 4-4" stroke="currentColor" strokeWidth="1.8" fill="none" /></svg>
         )}
-        <span className="text-ink">{done || failed ? finished : running}</span>
-        <span className="text-accent">{part.toolName}</span>
+        <span className={`font-sans text-[13.5px] font-semibold ${done || failed ? "text-ink" : "text-shimmer"}`}>{done || failed ? finished : `${running}…`}</span>
+        <span className="rounded-md bg-chip px-1.5 py-0.5 text-[11px] text-accent-ink">{part.toolName}</span>
         <span className="ml-auto truncate text-muted">
           {refused ? <span className="text-danger">refused: {String(out?.data.code ?? "")}</span> : failed ? <span className="text-danger">error</span> : summary}
         </span>
-        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden className="shrink-0 transition-transform group-open:rotate-180"><path d="M3 4.5l3 3 3-3" stroke="#9aa7a0" strokeWidth="1.5" fill="none" /></svg>
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden className="shrink-0 transition-transform group-open:rotate-180"><path d="M3 4.5l3 3 3-3" stroke="currentColor" strokeWidth="1.5" fill="none" className="text-muted" /></svg>
       </summary>
-      <div className="space-y-2 border-t border-line px-3.5 py-3 text-muted">
+      <div className="space-y-2 rounded-b-2xl border-t border-line bg-raised px-3.5 py-3 text-muted">
         {args && <p className="break-words">{args}</p>}
         {refused && typeof out?.data.message === "string" && <p className="font-sans text-sm text-danger">{out.data.message}</p>}
         {out && <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-[11.5px]">{JSON.stringify(out.data, null, 2)}</pre>}
@@ -132,14 +133,14 @@ export function PreviewCard({
   return (
     <section
       aria-label="Order preview"
-      className={`my-3 flex flex-col gap-2.5 rounded-2xl border bg-raised p-5 ${current ? "border-accent" : "border-line opacity-70"}`}
+      className={`my-3 flex animate-rise flex-col gap-3 rounded-3xl border bg-surface p-5 ${current ? "border-accent shadow-lift ring-4 ring-accent-soft" : "border-line opacity-70 shadow-card"}`}
     >
-      <span className={`text-xs font-bold uppercase tracking-[0.08em] ${current ? "text-accent" : "text-muted"}`}>
+      <span className={`w-fit rounded-full px-3 py-1 text-xs font-bold uppercase tracking-[0.06em] ${current ? "bg-accent-soft text-accent-ink" : "bg-chip text-muted"}`}>
         {state === "ordered" ? "Order preview · ordered" : state === "replaced" ? "Order preview · replaced by a newer one" : "Order preview · needs your yes"}
       </span>
-      <ul className="flex flex-col gap-1">
+      <ul className="flex flex-col divide-y divide-line rounded-2xl border border-line bg-raised px-4">
         {items.map((i) => (
-          <li key={i.name} className="flex justify-between gap-4">
+          <li key={i.name} className="flex justify-between gap-4 py-2.5">
             <span>
               {i.name} × {i.quantity}
             </span>
@@ -147,7 +148,7 @@ export function PreviewCard({
           </li>
         ))}
       </ul>
-      <p className="flex justify-between font-display text-xl font-bold">
+      <p className="flex items-baseline justify-between font-display text-2xl font-bold">
         <span>Total</span>
         <span>₹{total}</span>
       </p>
@@ -164,14 +165,14 @@ export function PreviewCard({
           <button
             disabled={disabled}
             onClick={() => onYes(highValue ? `Yes, place the order for ₹${total}` : "Yes, place the order")}
-            className="min-h-11 rounded-full bg-accent px-6 font-bold text-ground disabled:opacity-50"
+            className="btn-primary min-h-12 rounded-full px-6 disabled:opacity-50"
           >
             {highValue ? `Yes, place the ₹${total} order` : "Yes, place order"}
           </button>
           <button
             disabled={disabled}
             onClick={() => onYes("Not yet, I want to change something")}
-            className="min-h-11 rounded-full border border-line-strong px-5 font-semibold disabled:opacity-50"
+            className="btn-ghost min-h-12 rounded-full px-5 font-semibold disabled:opacity-50"
           >
             Change something
           </button>
@@ -195,11 +196,12 @@ export function PlacedCard({ data, live }: { data: Record<string, unknown>; live
   const done = status === "delivered";
   const cancelled = status === "cancelled";
   return (
-    <section aria-label="Order placed" className="my-3 rounded-2xl border border-line bg-raised p-4">
+    <section aria-label="Order placed" className="relative my-3 animate-rise rounded-3xl border border-line bg-surface p-5 shadow-lift">
+      {status === "placed" && <Confetti />}
       <div className="flex items-center gap-3">
-        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden className="shrink-0"><circle cx="14" cy="14" r="13" fill={cancelled ? "#3a1d1a" : "#1f3a2a"} /><path d={cancelled ? "M9.5 9.5l9 9M18.5 9.5l-9 9" : "M8.5 14l3.8 3.8L19.5 10.5"} stroke={cancelled ? "#ff8a7a" : "#c5f04a"} strokeWidth="2.2" fill="none" /></svg>
+        <svg width="36" height="36" viewBox="0 0 28 28" aria-hidden className={`shrink-0 animate-pop ${cancelled ? "text-danger" : "text-ok"}`}><circle cx="14" cy="14" r="14" className={cancelled ? "fill-danger-soft" : "fill-ok-soft"} /><path d={cancelled ? "M9.5 9.5l9 9M18.5 9.5l-9 9" : "M8.5 14l3.8 3.8L19.5 10.5"} stroke="currentColor" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
         <span className="flex flex-col">
-          <span className="font-semibold">
+          <span className="font-display font-bold">
             Order {String(data.order_id)} · ₹{String(data.total)}
           </span>
           <span className="text-[13px] text-muted" role="status" aria-live="polite">
@@ -211,8 +213,8 @@ export function PlacedCard({ data, live }: { data: Record<string, unknown>; live
           </span>
         </span>
         {live && !done && !cancelled && (
-          <span className="ml-auto flex items-center gap-1.5 font-mono text-[11px] text-accent" title="Updates arrive live from the server">
-            <span className="size-1.5 animate-pulse rounded-full bg-accent" aria-hidden />
+          <span className="ml-auto flex items-center gap-1.5 rounded-full bg-danger-soft px-2.5 py-1 font-mono text-[11px] font-semibold text-danger" title="Updates arrive live from the server">
+            <span className="size-1.5 animate-pulse rounded-full bg-danger" aria-hidden />
             LIVE
           </span>
         )}
@@ -221,7 +223,7 @@ export function PlacedCard({ data, live }: { data: Record<string, unknown>; live
         <ol className="mt-3 grid grid-cols-4 gap-1.5" aria-label="Order progress">
           {LIVE_STEPS.map((step, i) => (
             <li key={step} className="flex flex-col gap-1">
-              <span className={`h-1.5 rounded-full ${i <= reached ? "bg-accent" : "bg-line"}`} aria-hidden />
+              <span className={`h-2 rounded-full transition-all duration-700 ${i <= reached ? "bg-gradient-to-r from-[#ff7a1a] to-[#e8590c]" : "bg-line"} ${i === reached && !done ? "animate-pulse" : ""}`} aria-hidden />
               <span className={`text-[11px] ${i === reached ? "font-semibold text-ink" : "text-muted"}`}>
                 {LIVE_LABEL[step]}
                 {i <= reached ? <span className="sr-only"> (done)</span> : null}
@@ -313,14 +315,14 @@ export function SafetyBadge({ tool, data, refused }: { tool: string; data: Recor
   }
   if (!line) return null;
   return (
-    <p className={`-mt-1 mb-2 flex gap-2 rounded-lg px-3 py-2 text-[13px] ${refused ? "bg-danger-soft text-danger" : "bg-ok-soft text-ink"}`}>
+    <p className={`-mt-1 mb-2 flex animate-rise gap-2 rounded-xl px-3 py-2 text-[13px] ${refused ? "bg-danger-soft text-danger" : "bg-ok-soft text-ok-ink"}`}>
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden className="mt-0.5 shrink-0">
-        <path d="M8 1.5l5.5 2v4c0 3.3-2.3 5.9-5.5 7-3.2-1.1-5.5-3.7-5.5-7v-4z" fill="none" stroke={refused ? "#ff8a7a" : "#c5f04a"} strokeWidth="1.5" strokeLinejoin="round" />
-        {!refused && <path d="M5.5 8l1.8 1.8L10.8 6.3" stroke="#c5f04a" strokeWidth="1.5" fill="none" />}
+        <path d="M8 1.5l5.5 2v4c0 3.3-2.3 5.9-5.5 7-3.2-1.1-5.5-3.7-5.5-7v-4z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+        {!refused && <path d="M5.5 8l1.8 1.8L10.8 6.3" stroke="currentColor" strokeWidth="1.5" fill="none" />}
       </svg>
       <span>
         <span className="font-semibold">{line}</span>
-        {detail && <span className={refused ? "" : "text-muted"}>{` — ${detail}`}</span>}
+        {detail && <span className="opacity-80">{` — ${detail}`}</span>}
       </span>
     </p>
   );
@@ -330,8 +332,8 @@ export function SafetyBadge({ tool, data, refused }: { tool: string; data: Recor
 export function ChoicePicker({ choices, disabled, onPick }: { choices: Choices; disabled?: boolean; onPick: (text: string) => void }) {
   const id = `choice-${choices.kind}`;
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2">
-      <label htmlFor={id} className="text-sm font-semibold">
+    <div className="mt-3 flex animate-pop flex-wrap items-center gap-3 rounded-2xl border border-accent/40 bg-accent-soft/60 p-3">
+      <label htmlFor={id} className="text-sm font-semibold text-accent-ink">
         {choices.label}
       </label>
       <select
@@ -339,7 +341,7 @@ export function ChoicePicker({ choices, disabled, onPick }: { choices: Choices; 
         disabled={disabled}
         defaultValue=""
         onChange={(e) => e.target.value && onPick(e.target.value)}
-        className="min-h-11 min-w-56 rounded-xl border border-line-strong bg-surface px-3 text-sm font-medium focus:border-accent disabled:opacity-50"
+        className="min-h-11 min-w-56 flex-1 cursor-pointer rounded-xl border border-line-strong bg-surface px-3 text-sm font-semibold shadow-card outline-none focus:border-accent focus:ring-4 focus:ring-accent-soft disabled:opacity-50 sm:flex-none"
       >
         <option value="" disabled>
           Choose…
