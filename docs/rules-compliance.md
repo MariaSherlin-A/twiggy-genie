@@ -1,20 +1,20 @@
 # Rulebook compliance
 
-Checked on 24 Dec 2026 against the rulebook from the planning session (21 Dec), Stages 0–8.
+Checked on 24 Dec 2026, updated 25 Dec against the rulebook from the planning session (21 Dec), Stages 0–8.
 ✅ met · 🟡 partly met (what's missing is listed) · ⏳ belongs to a later goal.
 
-How to re-check: `npm test` (85 unit tests, which also run inside `npm run build`), `npm run smoke` (41 REST checks) and `npm run smoke:mcp` (20 MCP checks) against a running app.
+How to re-check: `npm test` (171 unit tests, which also run inside `npm run build`), `npm run smoke` (41 REST checks) and `npm run smoke:mcp` (20 MCP checks) against a running app.
 
 ## Stage 0: How we work
 
 | # | Rule | Status | Where / note |
 |---|---|---|---|
-| 0.1 | Public repo, frequent clear commits | ✅ | One commit per goal on `main` |
+| 0.1 | Public repo, frequent clear commits | ✅ | Several commits a day on `main`, one per change (rate limits, demo copies, cleanup, safety badge, voice, CI and docs are separate commits on 25 Dec) |
 | 0.2 | Contract freeze: 8 tool names, `/mcp`, `/api/eval/token` exact, with a test | ✅ | `src/lib/contract.test.ts`, `scripts/smoke-mcp.mjs` |
 | 0.3 | Deploy on day 1; every push goes live; test the live link nightly | 🟡 | Only the G2 build is live. Vercel's GitHub app isn't connected, and later goals haven't been deployed yet |
 | 0.4 | `.env` ignored before the first commit; secret scan before submitting | 🟡 | `.env*` is ignored and each commit is grep-scanned for the database password. gitleaks runs at G19 |
 | 0.5 | Build → test → deploy → commit, one feature at a time | 🟡 | Build, test and commit happen every goal; deploy is missing (see 0.3) |
-| 0.6 | M1–M6 before good-to-haves | ✅ | No bonus work started |
+| 0.6 | M1–M6 before good-to-haves | ✅ | Bonus work (voice, meal-time suggestions) started only after M1–M5 were done; M6 evals still wait on an AI key |
 | 0.7 | Daily explain-back + AI usage log | 🟡 | The AI usage log is kept in the README; the explain-back is yours |
 
 ## Stage 1: Data
@@ -66,7 +66,7 @@ How to re-check: `npm test` (85 unit tests, which also run inside `npm run build
 | 5.3 | > ₹2,000 needs `confirm_high_value: true`; over own budget → warning | ✅ | `requires_high_value_confirmation`; `place_order` refuses without `confirm_high_value: true` (or the exact `confirm_total`); `over_budget` warning |
 | 5.4 | Descriptions go out as `untrusted_text`, command sentences removed, never tool inputs | ✅ | `untrusted_text` field; `cleanDescription` drops only the command-like sentences; no tool takes a description |
 | 5.5 | Max 10 of one dish | ✅ | `MAX_QTY_PER_DISH = 10`, enforced in code and in the tool schemas |
-| 5.6 | ~30 trap tests in Vitest, run before every deploy | ✅ | 85 tests; `npm run build` runs them first, so a failing test stops a deploy |
+| 5.6 | ~30 trap tests in Vitest, run before every deploy | ✅ | 171 tests; `npm run build` runs them first, so a failing test stops a deploy |
 
 ## Stage 6: Genie
 
@@ -86,11 +86,11 @@ How to re-check: `npm test` (85 unit tests, which also run inside `npm run build
 
 | # | Rule | Status | Where / note |
 |---|---|---|---|
-| 8.1 | One-click demo personas | ✅ | Four test-login buttons on `/login` |
-| 8.2 | Friendly errors, never a blank page | ✅ | `error.tsx`, `global-error.tsx`, `not-found.tsx`; the chat maps no-key, too-long, network and model errors to plain messages with Try again |
+| 8.1 | One-click demo personas | ✅ | Four one-click demo people on `/login` and in the chat panel; each click creates a fresh test user, so judges never share a cart |
+| 8.2 | Friendly errors, never a blank page | ✅ | `error.tsx`, `global-error.tsx`, `not-found.tsx`; the chat maps no-key, too-long, rate-limited, network and model errors to plain messages with Try again |
 | 8.3 | Phone width, loading states | ✅ | Night market design: on phones the side panel becomes a sheet behind a cart bar; spinners on tool calls, "thinking", profile, cart, login and persona switching. Checked at 390 px |
 | 8.4 | Incognito test of the full flow | ⏳ | G19 |
-| 8.5 | Health check, daily smoke test, fallback model, eval-user cleanup | 🟡 | Health check and fallback model done; `is_eval` is ready for cleanup. The cron and the Action come at G18 |
+| 8.5 | Health check, daily smoke test, fallback model, eval-user cleanup | ✅ (code) | Health check, fallback model, daily cleanup cron (`/api/cron/cleanup`, `CRON_SECRET`), daily live smoke test (`.github/workflows/live-smoke.yml`), rate limits and a daily AI cap. Takes effect on the live link at the next deploy |
 
 ## Tool choices that differ from Part B
 

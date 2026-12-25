@@ -6,6 +6,15 @@ Built solo for India AI Open 2026, Round 2 (AI Engineer · Build).
 
 **Live:** https://twiggy-genie-five-indol.vercel.app · Health: [/api/health](https://twiggy-genie-five-indol.vercel.app/api/health)
 
+## Try it in 10 seconds
+
+1. Open [/login](https://twiggy-genie-five-indol.vercel.app/login) and click **Asha** (veg, peanut allergy, ₹300 budget, Bengaluru). You get your own fresh copy of her account.
+2. Type or say "find me a dosa for dinner". Watch the tool cards and the green shield: it lists the dishes Genie kept off your list and why.
+3. Say "the first one", then press **Yes, place order** on the preview card. The side panel tracks the order.
+4. Switch to **Rohan** (Jain) or **Meera** (shellfish) on the right and ask the same thing: the results change because the rules are in code.
+
+To use Twiggy from Claude Desktop, Claude Code or Cursor instead, open [/connect](https://twiggy-genie-five-indol.vercel.app/connect) after logging in.
+
 ## The three pieces
 
 1. **Twiggy Commerce API**: restaurants, menus, carts, orders and an order-status simulator, seeded from the official dataset in [`data/`](data/).
@@ -16,16 +25,17 @@ Built solo for India AI Open 2026, Round 2 (AI Engineer · Build).
 
 | Requirement | Status |
 |---|---|
-| M1 Auth and profile | Done (API) |
-| M2 Commerce API | Done (REST) |
-| M3 MCP server | Done. Full order proven through MCP Inspector ([transcript](docs/proof/inspector-order.md)); `/connect` page gives setup snippets |
-| M4 Genie agent | Built (needs an AI key to run live) |
-| M5 Guardrails in code | Done: diet table, allergens + keyword backup, injection cleaner, max 10 per dish, budget warning, ₹2,000 reconfirmation, single-use confirmation |
-| M6 Evals | Planned |
-| G1 Streaming + tool trace | Done: streaming chat, a card per tool call, order preview card with a yes button, live cart and order panel (needs an AI key for real replies) |
+| M1 Auth and profile | Done: email login, one-click demo people (fresh copy each), profile with diet, allergens, city, budget |
+| M2 Commerce API | Done (REST), 41-check smoke test |
+| M3 MCP server | Done. Full order proven through MCP Inspector ([transcript](docs/proof/inspector-order.md)); `/connect` page gives setup snippets. Claude Desktop screenshots: to do |
+| M4 Genie agent | Done: turn checklist in code, yes-gate, Gemini with Groq fallback (needs an AI key on the live link) |
+| M5 Guardrails in code | Done: diet table, allergens + keyword backup, injection cleaner, max 10 per dish, budget warning, ₹2,000 reconfirmation, single-use confirmation; shown to the user as a shield badge |
+| M6 Evals | Planned (G14) |
+| G1 Streaming + tool trace | Done: streaming chat, a card per tool call, order preview card with a yes button, live cart and order panel |
 | G2 Preference memory | Planned |
-| G3 Live order tracking | Planned |
-| Bonus: Hinglish, voice, time/weather suggestions | Planned |
+| G3 Live order tracking | Polling every 10 s (SSE planned) |
+| Running in public | Done: rate limits and a daily AI cap, daily cleanup of test users, CI and a daily live smoke test |
+| Bonus | Voice input (browser speech, en-IN), meal-time suggestions (IST), Hinglish numbers and phrases in the checklist |
 
 ## Setup
 
@@ -84,7 +94,10 @@ Open `/login` and pick a demo person (one click), then chat at `/genie`. The des
 - **Chat:** replies stream in. Each tool call is a card ("Searching restaurants · 3 restaurants") that opens to show the arguments and the raw result; a refusal shows its code and message.
 - **Order preview card:** `preview_order` renders as a card with items, total, ETA and address, plus **Yes, place order** / **Change something** buttons. The yes button just sends "Yes, place the order", so the same code-level yes-gate applies. Older previews are marked "replaced" or "ordered".
 - **Side panel:** live cart with a budget bar, the safety checks applied to it (diet, allergens by label and ingredient words, open and in your city, budget, ₹2,000 rule), live order status (polled every 10 s while an order is in progress) and the demo-person switcher. On phones it opens as a sheet from the cart bar.
-- **Friendly errors:** no AI key, a long chat, a network failure or a model error each get a plain message, with Try again where it helps.
+- **Guardrails you can see:** under each tool card a green shield says what was kept off your list ("Kept off your list: 19 dishes that don't fit your profile — Peanut Chikki (contains peanut, your allergen) …") or how many menu dishes are not safe for you. A diet, allergen, city or yes-gate refusal gets a red "Blocked by Twiggy's safety rules" badge.
+- **Voice:** the mic button (Chrome, Edge, Safari) turns speech into text in the box. Nothing is sent until you press Send, so a misheard word can't change an order.
+- **Suggestions by time:** the first suggestion follows the meal of the day in India (breakfast, lunch, evening snack, dinner, late night).
+- **Friendly errors:** no AI key, a long chat, being rate-limited, a network failure or a model error each get a plain message, with Try again where it helps.
 
 - **Same tools as outside assistants:** Genie connects to the same MCP server in-process, through an in-memory transport, so its tools and guardrails are identical to `/mcp`.
 - **Models:** Gemini (`gemini-flash-latest`) first, falling back to Groq (`openai/gpt-oss-120b`) if Gemini fails to start a reply. Set `GOOGLE_GENERATIVE_AI_API_KEY` and/or `GROQ_API_KEY`; either one alone works. You can override the models with `GENIE_PRIMARY_MODEL` / `GENIE_FALLBACK_MODEL`.
@@ -141,7 +154,7 @@ Tools: `get_profile`, `search_restaurants`, `get_menu`, `add_to_cart`, `update_c
 
 Every tool declares an input and an output schema (zod). Smoke test: `npm run smoke:mcp -- http://localhost:3000` (20 checks, using the official MCP client, which also validates each result against its output schema).
 
-**Proof with a real client:** `npm run proof:inspector -- http://localhost:3000` drives the official MCP Inspector CLI through a whole order (list tools → search → menu → add to cart → preview → place → track) and writes the transcript to [`docs/proof/inspector-order.md`](docs/proof/inspector-order.md). Claude Desktop screenshots go in `docs/proof/` too.
+**Proof with a real client:** `npm run proof:inspector -- http://localhost:3000` drives the official MCP Inspector CLI through a whole order (list tools → search → menu → add to cart → preview → place → track) and writes the transcript to [`docs/proof/inspector-order.md`](docs/proof/inspector-order.md). Claude Desktop screenshots will go in `docs/proof/` too (not taken yet).
 
 ## Commerce API
 
@@ -159,12 +172,18 @@ Every route takes the session cookie or `Authorization: Bearer tg_...`. A refusa
 
 ## Tests
 
-- `npm test`: 169 unit tests: safety locks, dataset traps, ETA and IST hours, order status, the confirmation ticket, Genie's yes-gate, and the contract (tool names, schemas, routes, refusal shape). They need no server or database, and `npm run build` runs them first.
+- `npm test`: 171 unit tests: safety locks, dataset traps, ETA and IST hours, order status, the confirmation ticket, Genie's yes-gate, and the contract (tool names, schemas, routes, refusal shape). They need no server or database, and `npm run build` runs them first.
 - Rule-by-rule status: [`docs/rules-compliance.md`](docs/rules-compliance.md).
 - `npm run smoke -- http://localhost:3000`: 41 checks of the REST API against a running app.
 - `npm run smoke:mcp -- http://localhost:3000`: 20 checks over MCP.
 - `npm run proof:inspector -- http://localhost:3000`: a full order through MCP Inspector, saved as a transcript.
 - `npm run genie:scenarios -- http://localhost:3000`: Genie's G13 conversations (13 checks; with an AI key, or `GENIE_TEST_MODEL=scripted` on the server).
+
+## Running it in public
+
+- **Rate limits** (counted in Postgres, so they hold across serverless instances): Genie 40 messages per user per hour, 150 per IP per hour, and a daily cap on all AI calls (`GENIE_DAILY_CAP`, default 2,000). Eval tokens, sign-up, login and demo logins are limited per IP. Over the limit you get a 429 with a plain message.
+- **Cleanup:** a Vercel cron calls `/api/cron/cleanup` daily (needs `CRON_SECRET`) and deletes test users older than 48 hours that hold no real MCP token, with their carts and orders.
+- **Checks:** GitHub Actions runs type check, lint and unit tests on every push ([ci.yml](.github/workflows/ci.yml)) and the smoke tests against the live link every morning ([live-smoke.yml](.github/workflows/live-smoke.yml)).
 
 ## Design decisions so far
 
@@ -201,6 +220,7 @@ See [`docs/G1-dataset-report.md`](docs/G1-dataset-report.md) for the dataset ana
 | 24 Dec | Claude Code wrote Genie (plan G12, part of G13): chat route with in-process MCP, Gemini→Groq fallback, same-turn confirmation guard, login page and a functional chat page with tool trace and cart panel. | Checked the MCP wiring, the confirmation guard and the fallback with scripted mock models. Live model replies not yet tested (no API keys). |
 | 24 Dec | Claude Code closed the gaps in plan G3–G9: one `isAllowed()` with a diet table, an allergen keyword backup, an injection cleaner, max 10 per dish, budget on the profile with over-budget warnings, MCP output schemas, and 42 unit tests. | Checked that the keyword backup changes no dataset label and the cleaner flags exactly the 6 injected restaurants. The MCP smoke test caught strict output schemas rejecting extra fields; fixed. |
 | 24 Dec | Claude Code audited the code against the rulebook (Stages 0–8) and fixed the gaps: ETA +5, IST open-now, bcrypt, token expiry, `is_eval`, `has_injection`, sentence-level cleaning into `untrusted_text`, the `{ok,code,message,suggestion}` shape, cart fingerprint, cancel before preparing, Genie's yes-gate, 8-call cap, temperature, cart in every turn, error pages, tests in the build. | Checked that intent 1 now matches the G1 report exactly; ran MCP Inspector (CLI) against the server; wrote `docs/rules-compliance.md`. |
-| 24 Dec | Claude Code wrote the `/connect` page (create a token, copy a snippet for Claude Desktop, Claude Code, Cursor or Inspector, list and revoke tokens), the token list/revoke API and a script that places a full order through MCP Inspector (plan G10). | Ran the Inspector proof (order placed and tracked); checked that a revoked token gets 401 on `/mcp` and that the transcript holds no token. Claude Desktop tested by hand (screenshots in `docs/proof/`). |
+| 24 Dec | Claude Code wrote the `/connect` page (create a token, copy a snippet for Claude Desktop, Claude Code, Cursor or Inspector, list and revoke tokens), the token list/revoke API and a script that places a full order through MCP Inspector (plan G10). | Ran the Inspector proof (order placed and tracked); checked that a revoked token gets 401 on `/mcp` and that the transcript holds no token. Claude Desktop not yet tested (screenshots to do). |
 | 24 Dec | Claude Code drew three design looks as stills (G11, I picked "Night market") and built the chat page in it (G12): tool-call cards, preview card with a yes button, live cart, safety checks, live order steps, demo-person switching, friendly errors, phone sheet, plus a scripted test model for runs without an AI key. | Went through a full order in Chrome as the veg demo person (search → pick → preview → yes → placed → tracking), switched to the Jain person, checked the phone layout and the no-key error on a production build. No console errors. |
 | 24 Dec | Claude Code wrote Genie's turn checklist (G13): order step and ask-or-act decided in code, "make it two" / "one more" / "remove" / "swap the paneer" resolved to cart items, tools off when asking, only place-order tools after a yes, plus a scenario script. | Checked that the checklist matches the dataset on all 40 intents, ran the 13 scenario checks through the real route with the scripted model, and confirmed in the server log that "ask" turns ran with tools off. Live-model behaviour is still untested (no API key). |
+| 25 Dec | Acting as a strict jury, Claude Code reviewed the project and listed setbacks, then fixed the ones in code: rate limits and a daily AI cap, a fresh account per demo click, a daily cleanup cron, a shield badge showing what the guardrails hid or blocked, voice input, meal-time suggestions, CI and a daily live smoke test, and these docs. | Tested each limit and the cron's auth with curl, checked that two demo clicks get separate carts, saw the badge in Chrome (19 dishes hidden for the veg + peanut profile), and corrected an earlier log line that claimed Claude Desktop screenshots existed. |
