@@ -15,7 +15,8 @@
     "test": "vitest run",
     "proof:inspector": "node --env-file-if-exists=.env.local scripts/proof-inspector.mjs",
     "genie:scenarios": "node --env-file-if-exists=.env.local scripts/genie-scenarios.mjs",
-    "eval": "node --env-file-if-exists=.env.local scripts/eval-intents.mjs"
+    "eval": "node --env-file-if-exists=.env.local scripts/eval-intents.mjs",
+    "eval:compare": "node scripts/eval-compare.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.156",
