@@ -11,14 +11,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { currentPreviewId } from "@/lib/genie/turn";
 import { PlacedCard, PreviewCard, RichText, SafetyBadge, Spinner, ToolCard, toolOutput } from "./parts";
 import { SidePanel, type Cart, type Order, type Profile } from "./panel";
+import { VoiceButton } from "./voice";
+import { mealNow } from "@/lib/genie/meal";
 
 const CART_TOOLS = new Set(["add_to_cart", "update_cart_item", "clear_cart", "place_order", "cancel_order"]);
 
 function suggestions(p: Profile | null): string[] {
   if (!p) return [];
   const budget = p.budget ? ` under ₹${p.budget}` : " under ₹300";
+  const { idea } = mealNow();
   return [
-    `Something spicy${budget} that arrives in 30 minutes`,
+    idea + budget,
     p.diet === "jain" ? "A Jain-friendly thali" : "Best rated biryani near me",
     "What's in my cart?",
     "Where is my order?",
@@ -339,6 +342,7 @@ export function GenieChat() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
             />
+            <VoiceButton onText={setInput} disabled={busy} />
             {busy ? (
               <button type="button" onClick={() => stop()} aria-label="Stop" className="flex size-11 items-center justify-center rounded-full bg-line">
                 <span className="size-3.5 rounded-sm bg-ink" aria-hidden />
