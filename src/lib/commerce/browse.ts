@@ -59,12 +59,27 @@ function restaurantView(r: Restaurant, km: number) {
   };
 }
 
+// Words that name dishes somewhere in the catalogue ("biryani", "paneer"), per catalogue load.
+const dishWordCache = new WeakMap<object, Set<string>>();
+function dishWords(dishes: Iterable<Dish>, key: object): Set<string> {
+  let set = dishWordCache.get(key);
+  if (!set) {
+    set = new Set();
+    for (const d of dishes) for (const w of d.name.toLowerCase().split(/[^a-z]+/)) if (w.length >= 3) set.add(w);
+    dishWordCache.set(key, set);
+  }
+  return set;
+}
+
 export async function searchRestaurants(user: User, input: SearchInput) {
-  const { restaurants, dishesByRestaurant } = await catalogue();
+  const cat = await catalogue();
+  const { restaurants, dishesByRestaurant } = cat;
+  const dishVocab = dishWords(cat.dishes.values(), cat);
   const q = input.query?.trim().toLowerCase() ?? "";
   // Dish words only: "spicy" becomes min_spice, diet words and filler are dropped.
   const meaning = interpretQuery(q);
   const qWords = meaning.words;
+  const isDishWord = (w: string) => dishVocab.has(w) || (w.endsWith("s") && dishVocab.has(w.slice(0, -1))) || [...dishVocab].some((v) => v.length >= 4 && w.length >= 4 && wordMatches(v, w));
   const minSpice = input.min_spice ?? (meaning.spicy ? 3 : undefined);
   const cuisine = input.cuisine?.trim().toLowerCase();
   const limit = Math.min(Math.max(input.limit ?? 10, 1), 30);
@@ -76,7 +91,8 @@ export async function searchRestaurants(user: User, input: SearchInput) {
   let nameMatchesElsewhere: { id: string; name: string; city: string }[] = [];
 
   for (const r of restaurants.values()) {
-    const nameMatch = q.length > 0 && r.name.toLowerCase().includes(q);
+    // "find Spice House 64" matches by name; a dish word ("biryani") never does, even in "Biryani Express 31".
+    const nameMatch = q.length > 0 && r.name.toLowerCase().includes(q) && !(qWords.length > 0 && qWords.every(isDishWord));
     if (r.city !== user.city) {
       if (nameMatch) nameMatchesElsewhere.push({ id: r.id, name: r.name, city: r.city });
       continue;
@@ -87,11 +103,14 @@ export async function searchRestaurants(user: User, input: SearchInput) {
 
     const km = haversineKm(user, r);
     const all = dishesByRestaurant.get(r.id) ?? [];
-    // Query words must all appear in the dish name + cuisine. The restaurant
-    // name is left out on purpose: "Biryani Express 31" serves desserts.
+    // Query words must all appear in the dish name, or in the cuisine for words
+    // that never name a dish ("chinese", "south"). A dish word must match a dish:
+    // "Biryani Express 31" and some "Biryani"-cuisine places serve only desserts,
+    // and matching those made the model invent a biryani (owner test, 26 Dec).
     const byQuery = (d: Dish) => {
-      const text = `${d.name} ${r.cuisine}`.toLowerCase();
-      return qWords.every((w) => wordMatches(text, w));
+      const name = d.name.toLowerCase();
+      const cuisineText = r.cuisine.toLowerCase();
+      return qWords.every((w) => wordMatches(name, w) || (!isDishWord(w) && wordMatches(cuisineText, w)));
     };
     let pool = all.filter(byQuery);
     // Found only by its name ("find Spice House 64"): show its menu, but say so.
@@ -136,9 +155,42 @@ export async function searchRestaurants(user: User, input: SearchInput) {
   );
   if (results.some((r) => r.matched_by_name)) nameMatchesElsewhere = [];
 
+  // Nothing safe matched the dish or cuisine asked for: give real, safe alternatives
+  // from the same city (same price, spice and time filters, any dish), so no
+  // assistant is tempted to invent a dish. Owner test, 26 Dec: "biryani" in
+  // Bengaluru (none exists) got a made-up "Veg Pulao ₹250".
+  const safeTotal = results.reduce((n, r) => n + r.safe_matching_dishes, 0);
+  const asked = qWords.length > 0 || !!cuisine;
+  const alternatives: (ReturnType<typeof dishView> & { restaurant_id: string; restaurant: string })[] = [];
+  if (asked && safeTotal === 0) {
+    const pool: { d: Dish; r: { id: string; name: string }; km: number }[] = [];
+    for (const r of restaurants.values()) {
+      if (r.city !== user.city || !r.is_open) continue;
+      const km = haversineKm(user, r);
+      for (const d of dishesByRestaurant.get(r.id) ?? []) {
+        if (input.max_price !== undefined && d.price > input.max_price) continue;
+        if (minSpice !== undefined && d.spice_level < minSpice) continue;
+        if (input.max_eta_minutes !== undefined && etaMinutes(d.prep_minutes, km) > input.max_eta_minutes) continue;
+        if (dishProblems(user, d).length === 0) pool.push({ d, r, km });
+      }
+    }
+    pool.sort((a, b) => b.d.rating - a.d.rating || a.d.price - b.d.price);
+    const seen = new Set<string>();
+    for (const p of pool) {
+      if (seen.has(p.r.id)) continue;
+      seen.add(p.r.id);
+      alternatives.push({ ...dishView(p.d, p.km), restaurant_id: p.r.id, restaurant: p.r.name });
+      if (alternatives.length === 4) break;
+    }
+  }
+
   const hints: string[] = [];
   if (nameMatchesElsewhere.length) hints.push(`No restaurant with that name in ${user.city}.`);
-  if (results.length === 0) hints.push(`Nothing in ${user.city} matches these filters safely. Try fewer filters or a different dish.`);
+  if (asked && safeTotal === 0)
+    hints.push(
+      `No dish that fits this user matches "${[...qWords, cuisine].filter(Boolean).join(" ")}" in ${user.city}. Say so, then offer ONLY the dishes in "alternatives" (real, open and safe for this user), or ask what else they'd like. Never suggest a dish that is not in a tool result.`,
+    );
+  else if (results.length === 0) hints.push(`Nothing in ${user.city} matches these filters safely. Try fewer filters or a different dish.`);
 
   return {
     city: user.city,
@@ -153,6 +205,7 @@ export async function searchRestaurants(user: User, input: SearchInput) {
     total_results: results.length,
     ...(nameMatchesElsewhere.length ? { not_in_your_city: nameMatchesElsewhere.slice(0, 5) } : {}),
     ...(hints.length ? { hint: hints.join(" ") } : {}),
+    ...(asked && safeTotal === 0 ? { nothing_matched: true, alternatives } : {}),
     safety: {
       hidden_unsafe_dishes: hiddenTotal,
       examples: hiddenExamples,

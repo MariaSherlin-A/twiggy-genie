@@ -36,6 +36,16 @@ function compactSearch(d: Record<string, unknown>) {
     total_results: d.total_results,
     ...(d.hint ? { hint: d.hint } : {}),
     ...(d.not_in_your_city ? { not_in_your_city: d.not_in_your_city } : {}),
+    ...(d.nothing_matched
+      ? {
+          nothing_matched: true,
+          alternatives: ((d.alternatives as (Dish & { restaurant_id?: string; restaurant?: string })[] | undefined) ?? []).map((a) => ({
+            ...dish(a),
+            restaurant_id: a.restaurant_id,
+            restaurant: a.restaurant,
+          })),
+        }
+      : {}),
     hidden_unsafe_dishes: (d.safety as { hidden_unsafe_dishes?: number } | undefined)?.hidden_unsafe_dishes ?? 0,
     results: results.slice(0, MAX_RESTAURANTS).map((r) => ({
       id: r.id,
