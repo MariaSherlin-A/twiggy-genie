@@ -84,7 +84,12 @@ flowchart TD
 5. It runs `streamText` (at most 8 tool calls, temperature 0.2) with the system prompt from [`src/lib/genie/prompt.ts`](src/lib/genie/prompt.ts): the profile, the live cart, the local time, the plan and the same rules as the MCP instructions.
 6. Models come from [`src/lib/genie/model.ts`](src/lib/genie/model.ts): Gemini, with Groq as a fallback middleware that retries a call which fails before streaming starts. With `GENIE_TEST_MODEL=scripted` (never on production) a scripted stand-in drives the real tools, for tests without an AI key.
 
-The page ([`src/app/genie/chat.tsx`](src/app/genie/chat.tsx)) uses `useChat`. It renders each MCP call (`dynamic-tool` part) as a card, adds a shield badge with what the guardrails hid or refused, renders `preview_order` as a card with a yes button, and refreshes the cart panel after cart and order tools. It polls the latest order every 10 s while it is in progress. Voice input ([`voice.tsx`](src/app/genie/voice.tsx)) uses the browser's speech recognition and only fills the text box.
+The page ([`src/app/genie/chat.tsx`](src/app/genie/chat.tsx)) uses `useChat`. It renders each MCP call (`dynamic-tool` part) as a card, adds a shield badge with what the guardrails hid or refused, renders `preview_order` as a card with a yes button, and refreshes the cart panel after cart and order tools. While an order is in progress it listens to `GET /api/orders/:id/stream` (Server-Sent Events, see below) and the order card in the chat becomes a live tracker. Voice input ([`voice.tsx`](src/app/genie/voice.tsx)) uses the browser's speech recognition and only fills the text box.
+
+## Memory and live tracking (G16)
+
+- **Your usual** ([`usualOrder()`](src/lib/commerce/orders.ts)): worked out from the user's own orders when needed, so there is no extra table to keep in sync. The restaurant they ordered from at least twice gives "usual", otherwise their last order. Each dish is re-checked against the profile and the restaurant as they are now. It reaches the model through `get_profile` (MCP) and Genie's prompt, and the checklist turns "my usual" into exact `add_to_cart` calls plus a preview.
+- **Live tracking** ([`order-stream.ts`](src/lib/commerce/order-stream.ts)): status is computed from the clock, so the stream re-reads the order every 5 s and sends an event only when the status or minutes left change, with pings in between. It ends before the 60 s function limit; the browser's `EventSource` reconnects by itself. No worker, queue or pub/sub needed on serverless.
 
 ## Running it in public
 

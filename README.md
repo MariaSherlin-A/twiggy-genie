@@ -32,8 +32,8 @@ To use Twiggy from Claude Desktop, Claude Code or Cursor instead, open [/connect
 | M5 Guardrails in code | Done: diet table, allergens + keyword backup, injection cleaner, max 10 per dish, budget warning, ₹2,000 reconfirmation, single-use confirmation; shown to the user as a shield badge |
 | M6 Evals | Planned (G14) |
 | G1 Streaming + tool trace | Done: streaming chat, a card per tool call, order preview card with a yes button, live cart and order panel |
-| G2 Preference memory | Planned |
-| G3 Live order tracking | Polling every 10 s (SSE planned) |
+| G2 Preference memory | Done: "your usual" from the user's own order history (re-checked against the profile now), in `get_profile`, Genie's prompt and the first suggestion chip; "my usual" / "same as last time" / "wahi wala order" reorders it |
+| G3 Live order tracking | Done: `GET /api/orders/:id/stream` (Server-Sent Events); the order card in the chat and the side panel update live |
 | Running in public | Done: rate limits and a daily AI cap, daily cleanup of test users, CI and a daily live smoke test |
 | Bonus | Voice input (browser speech, en-IN), meal-time suggestions (IST), Hinglish numbers and phrases in the checklist |
 
@@ -164,6 +164,7 @@ Every route takes the session cookie or `Authorization: Bearer tg_...`. A refusa
 |---|---|
 | `GET /api/restaurants?q=&cuisine=&max_price=&max_eta=&min_spice=&include_closed=&limit=` | Restaurants in your city with dishes that fit your diet and allergens. Also says how many matching dishes were hidden as unsafe. |
 | `GET /api/restaurants/:id/menu` | All dishes, each marked `safe_for_you` (with `why_not` if it isn't). |
+| `GET /api/orders/:id/stream` (`latest` works) | Live status as Server-Sent Events: an event on each change, `end` when delivered or cancelled. |
 | `GET` / `POST` / `PATCH` / `DELETE /api/cart` | View, add `{ dish_id, quantity?, replace_cart? }`, set a quantity (0 removes), empty. |
 | `POST /api/orders/preview` | Freezes the cart and returns a `confirmation_id`, valid for 10 minutes. |
 | `POST /api/orders` | `{ confirmation_id, confirm_total? }` places the previewed order. |
