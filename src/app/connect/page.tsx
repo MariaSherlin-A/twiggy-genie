@@ -3,6 +3,7 @@
 // for Claude Desktop, Claude Code, Cursor or MCP Inspector. Functional layout;
 // the visual design comes with G11/G12.
 import Link from "next/link";
+import { Backdrop, Wordmark } from "@/components/brand";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
@@ -109,40 +110,46 @@ export default function ConnectPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 space-y-8 px-4 py-8">
-      <header className="space-y-2">
-        <h1 className="font-display text-2xl font-bold">Connect an AI assistant</h1>
+    <div className="relative flex flex-1 flex-col">
+    <Backdrop />
+    <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-5">
+      <Link href="/" aria-label="Twiggy Genie home"><Wordmark size={32} /></Link>
+      <Link href="/genie" className="btn-ghost flex min-h-11 items-center rounded-full px-4 text-sm font-semibold">Open Genie</Link>
+    </header>
+    <main className="mx-auto w-full max-w-3xl flex-1 space-y-5 px-4 pb-12">
+      <header className="animate-rise space-y-2 pt-2">
+        <h1 className="font-display text-3xl font-bold tracking-tight md:text-4xl">Connect <span className="brand-gradient-text">your AI assistant</span></h1>
         <p className="text-muted">
           Order from Claude Desktop, Claude Code, Cursor or any MCP client. They use the same tools and safety rules as Genie:
           your diet and allergens are applied, and nothing is ordered until you confirm a preview.
         </p>
       </header>
 
-      <section className="space-y-3">
-        <h2 className="font-medium">1. Create a token</h2>
+      <section className="animate-rise space-y-3 rounded-3xl border border-line bg-surface p-5 shadow-card">
+        <h2 className="flex items-center gap-3 font-display font-bold"><span className="btn-primary flex size-8 items-center justify-center rounded-full text-sm">1</span> Create a token</h2>
         <div className="flex flex-wrap gap-2">
           <input
-            className="flex-1 rounded-lg border border-line px-3 py-2"
+            className="min-h-11 flex-1 rounded-xl border border-line-strong bg-surface px-4 outline-none transition focus:border-accent focus:ring-4 focus:ring-accent-soft"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="Label, e.g. Claude Desktop"
             maxLength={60}
           />
-          <button onClick={() => void create()} disabled={busy} className="rounded-lg bg-accent px-4 py-2 font-medium text-ground disabled:opacity-50">
+          <button onClick={() => void create()} disabled={busy} className="btn-primary rounded-full px-5 py-2.5 disabled:opacity-50">
             {busy ? "Creating…" : "Create token"}
           </button>
         </div>
         {error && <p className="text-sm text-danger">{error}</p>}
         {newToken && (
-          <p className="rounded-lg border border-warn/50 bg-raised p-3 text-sm text-warn">
+          <p className="rounded-xl border border-warn/40 bg-warn-soft p-3 text-sm text-ink">
             Your token is filled into the snippet below. Copy it now: it won&apos;t be shown again. Anyone with it can order
             as you, so keep it private and revoke it below if it leaks.
           </p>
         )}
       </section>
 
-      <section className="space-y-3">
-        <h2 className="font-medium">2. Add Twiggy to your assistant</h2>
+      <section className="animate-rise space-y-3 rounded-3xl border border-line bg-surface p-5 shadow-card">
+        <h2 className="flex items-center gap-3 font-display font-bold"><span className="btn-primary flex size-8 items-center justify-center rounded-full text-sm">2</span> Add Twiggy to your assistant</h2>
         <div className="flex flex-wrap gap-2" role="tablist">
           {CLIENTS.map((c) => (
             <button
@@ -150,7 +157,7 @@ export default function ConnectPage() {
               role="tab"
               aria-selected={client === c.id}
               onClick={() => setClient(c.id)}
-              className={`rounded-full border px-3 py-1 text-sm ${client === c.id ? "border-accent bg-accent text-ground" : "border-line"}`}
+              className={`min-h-10 rounded-full border px-4 text-sm font-semibold transition ${client === c.id ? "border-accent bg-accent-soft text-accent-ink" : "border-line-strong bg-surface hover:border-accent"}`}
             >
               {c.name}
             </button>
@@ -158,15 +165,15 @@ export default function ConnectPage() {
         </div>
         <p className="text-sm text-muted">{WHERE[client]}</p>
         <div className="relative">
-          <pre className="overflow-x-auto rounded-lg bg-raised p-4 text-sm">{text}</pre>
-          <button onClick={() => void copy()} className="absolute right-2 top-2 rounded-md border border-line bg-surface px-2 py-1 text-xs">
+          <pre className="overflow-x-auto rounded-2xl bg-plum p-4 font-mono text-[13px] text-[#f8f0ff]">{text}</pre>
+          <button onClick={() => void copy()} className="absolute right-2 top-2 rounded-full bg-surface px-3 py-1 text-xs font-semibold text-ink shadow-card">
             {copied ? "Copied" : "Copy"}
           </button>
         </div>
       </section>
 
-      <section className="space-y-2">
-        <h2 className="font-medium">3. Try it</h2>
+      <section className="animate-rise space-y-2 rounded-3xl border border-line bg-surface p-5 shadow-card">
+        <h2 className="flex items-center gap-3 font-display font-bold"><span className="btn-primary flex size-8 items-center justify-center rounded-full text-sm">3</span> Try it</h2>
         <p className="text-sm text-muted">Ask your assistant, for example:</p>
         <ul className="list-disc space-y-1 pl-5 text-sm">
           <li>&ldquo;Using Twiggy, find something spicy under ₹300 that arrives in 30 minutes.&rdquo;</li>
@@ -179,14 +186,14 @@ export default function ConnectPage() {
         </p>
       </section>
 
-      <section className="space-y-2">
-        <h2 className="font-medium">Your tokens</h2>
+      <section className="animate-rise space-y-2 rounded-3xl border border-line bg-surface p-5 shadow-card">
+        <h2 className="font-display font-bold">Your tokens</h2>
         {tokens === null ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : tokens.length === 0 ? (
           <p className="text-sm text-muted">None yet.</p>
         ) : (
-          <ul className="divide-y divide-line rounded-lg border border-line text-sm">
+          <ul className="divide-y divide-line rounded-2xl border border-line text-sm">
             {tokens.map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-3 px-3 py-2">
                 <span>
@@ -211,10 +218,11 @@ export default function ConnectPage() {
       </section>
 
       <p className="text-sm">
-        <Link href="/genie" className="text-accent hover:underline">
+        <Link href="/genie" className="font-semibold text-accent-ink hover:underline">
           Or use Genie, Twiggy&apos;s own chat →
         </Link>
       </p>
     </main>
+    </div>
   );
 }
