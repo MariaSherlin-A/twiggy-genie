@@ -87,8 +87,13 @@ async function runIntent(intent) {
 }
 
 const already = new Set(run.results.filter((r) => r.status === "graded").map((r) => r.id));
+const isLimit = (msg) => /usage limit|rate.?limit|busy|429/i.test(msg);
+const RETRIES = 4; // the per-minute token limit clears in about a minute; the daily one doesn't
+let stopped = false;
 for (const intent of intents) {
-  if (!ids.has(intent.id) || already.has(intent.id)) continue;
+  if (stopped) break;
+  for (let attempt = 1; attempt <= RETRIES; attempt++) {
+  if (!ids.has(intent.id) || already.has(intent.id)) break;
   process.stdout.write(`#${intent.id} ${intent.profile.city}: "${intent.text}" … `);
   const started = Date.now();
   let result;
@@ -113,16 +118,22 @@ for (const intent of intents) {
   } catch (e) {
     result = { id: intent.id, status: "error", text: intent.text, error: String(e.message ?? e).slice(0, 500), turns: (e.turns ?? []).map((t) => ({ user: t.user, said: t.said })) };
     console.log(`NOT RUN: ${result.error.slice(0, 160)}`);
-    if (/usage limit|rate.?limit|busy|429/i.test(result.error)) {
-      run.results = run.results.filter((r) => r.id !== intent.id).concat(result);
-      save();
-      console.log("\nThe AI service's limit was reached. Continue later with:\n  npm run eval -- " + B + " --resume " + dir);
-      break;
+    if (isLimit(result.error) && attempt < RETRIES) {
+      console.log(`  (AI limit hit; waiting 75 s, then retrying #${intent.id}, attempt ${attempt + 1} of ${RETRIES})`);
+      await sleep(75_000);
+      process.stdout.write(`#${intent.id} retry … `);
+      continue;
+    }
+    if (isLimit(result.error)) {
+      stopped = true;
+      console.log("\nThe AI service's limit is still reached (probably the daily one). Continue later with:\n  npm run eval -- " + B + " --resume " + dir);
     }
   }
   run.results = run.results.filter((r) => r.id !== intent.id).concat(result).sort((a, b) => a.id - b.id);
   save();
   await sleep(pauseMs);
+  break;
+  }
 }
 
 // Report (rule 7.4).
