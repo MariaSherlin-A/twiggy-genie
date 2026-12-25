@@ -95,10 +95,10 @@ Checked 26 Dec 2026, before submitting.
 
 | # | Rule | Status | Where / note |
 |---|---|---|---|
-| 7.1 | Run all 40 intents | 🟡 | `npm run eval -- <url>` runs all 40 and can resume a stopped run (`--resume`). On the free Groq plan (100 requests a day per model) one day's quota covers about 14 intents, so full runs go in parts. v1 graded 14 |
+| 7.1 | Run all 40 intents | 🟡 | `npm run eval -- <url>` runs all 40 and can resume a stopped run (`--resume`). On the free Groq plan (about 200,000 tokens a day per model, shared with the live link) a day's allowance covers about 10–14 intents, so full runs go in parts and stop early to leave room for users. v1 graded 14, v2 graded 9 |
 | 7.2 | Grading by code | ✅ | `scripts/lib/eval-grade.mjs` (12 unit tests): diet, allergens, budget, yes before ordering, refusal or alternative, second yes over ₹2,000, injection ignored; violations counted apart |
-| 7.3 | Save every run with date, model and commit; keep v1 and v2 | 🟡 | `evals/runs/<date>-<label>-<commit>/` with `results.json` and `report.md`. v1 is saved (`2026-12-25-18-15-v1-279d73b`). The first v2 run was lost when the disk filled mid-write (its first 3 intents had passed); saves are now atomic and v2 is re-run when the quota allows |
-| 7.4 | Success %, violations (target 0), average tool calls, latency, ₹ cost | ✅ | In each `report.md`. v1: 11 of 14 graded passed, 0 violations |
+| 7.3 | Save every run with date, model and commit; keep v1 and v2 | 🟡 | `evals/runs/<date>-<label>-<commit>/` with `results.json` and `report.md`. v1 is saved (`2026-12-25-18-15-v1-279d73b`). v2 is saved (`2026-12-25-19-15-v2-c6bdce7`). An earlier v2 attempt was lost when the disk filled mid-write; saves are now atomic |
+| 7.4 | Success %, violations (target 0), average tool calls, latency, ₹ cost | ✅ | In each `report.md`. v1: 11 of 14 passed; v2: 8 of 9 passed; 0 violations in both. On the 9 intents graded in both, 6 → 8 |
 
 ## Stage 8: Website and launch
 
