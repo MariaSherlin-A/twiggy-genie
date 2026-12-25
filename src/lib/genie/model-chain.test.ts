@@ -1,7 +1,7 @@
 import type { LanguageModelV3 } from "@ai-sdk/provider";
 import { generateText } from "ai";
 import { describe, expect, it } from "vitest";
-import { chainModels } from "./model-chain";
+import { chainModels, cooldownMs } from "./model-chain";
 
 function fake(id: string, behaviour: "ok" | "fail"): LanguageModelV3 {
   return {
@@ -52,7 +52,48 @@ describe("chainModels", () => {
   });
 
   it("throws the last error when every model fails", async () => {
-    const c = chainModels([{ id: "a", model: fake("a", "fail") }, { id: "b", model: fake("b", "fail") }]);
+    const c = chainModels([{ id: "a", model: fake("a", "fail") }, { id: "b", model: fake("b", "fail") }], undefined, { cooldowns: new Map() });
     await expect(generateText({ model: c.model, prompt: "hi", maxRetries: 0 })).rejects.toThrow(/b: rate limit/);
+  });
+
+  it("skips a rate-limited model on later calls until its cooldown ends", async () => {
+    let t = 0;
+    const calls: string[] = [];
+    const counted = (id: string, behaviour: "ok" | "fail") => {
+      const m = fake(id, behaviour);
+      const gen = m.doGenerate.bind(m);
+      m.doGenerate = (async (p: Parameters<typeof gen>[0]) => (calls.push(id), gen(p))) as typeof m.doGenerate;
+      return m;
+    };
+    const c = chainModels(
+      [
+        { id: "a", model: counted("a", "fail") },
+        { id: "b", model: counted("b", "ok") },
+      ],
+      undefined,
+      { now: () => t, cooldowns: new Map() },
+    );
+    await generateText({ model: c.model, prompt: "hi", maxRetries: 0 });
+    await generateText({ model: c.model, prompt: "hi", maxRetries: 0 });
+    expect(calls).toEqual(["a", "b", "b"]); // a is skipped on the second call
+    t = 61_000; // the default per-minute cooldown has passed
+    await generateText({ model: c.model, prompt: "hi", maxRetries: 0 });
+    expect(calls).toEqual(["a", "b", "b", "a", "b"]);
+  });
+});
+
+describe("cooldownMs", () => {
+  it("reads Groq's wait time", () => {
+    const e = new Error("Rate limit reached for model `openai/gpt-oss-120b` on tokens per day (TPD): Limit 200000, Used 198645. Please try again in 7m12.5s. Need more tokens?");
+    expect(cooldownMs(e)).toBe(432_500);
+    expect(cooldownMs(new Error("Rate limit reached ... Please try again in 1h2m3s."))).toBe(3_723_000);
+    expect(cooldownMs(new Error("Rate limit reached on tokens per minute (TPM). Please try again in 950ms"))).toBe(60_000);
+  });
+  it("falls back to 30 minutes for a daily limit and 1 minute otherwise", () => {
+    expect(cooldownMs(new Error("Rate limit reached on tokens per day (TPD)"))).toBe(30 * 60_000);
+    expect(cooldownMs(new Error("429 Too Many Requests"))).toBe(60_000);
+  });
+  it("is 0 for other errors", () => {
+    expect(cooldownMs(new Error("Invalid API key"))).toBe(0);
   });
 });
