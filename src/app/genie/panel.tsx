@@ -12,6 +12,8 @@ export type Profile = {
   allergens: string[];
   budget: number | null;
   address: string;
+  /** Plan G16: their usual order, from /api/profile. */
+  usual?: { kind: "usual" | "last_order"; restaurant: { name: string }; items: { name: string; quantity: number }[]; can_reorder: boolean } | null;
 };
 export type Cart = {
   restaurant: { id: string; name: string } | null;

@@ -114,6 +114,8 @@ export function planTurn(input: {
   vocabulary: Set<string>;
   /** The current preview is above ₹2,000: its total and the user's yeses since it. */
   highValue?: { total: number; yesCount: number } | null;
+  /** The user's usual order from their history (plan G16), re-checked now. */
+  usual?: Usual | null;
 }): Plan {
   const { text, saidYes, cart, previewId, askedLastTurn, vocabulary } = input;
   const t = normalise(text);
@@ -146,7 +148,24 @@ export function planTurn(input: {
     return act("nothing_to_confirm", "The user said yes, but there is no current order preview. Don't place anything. If the cart has items, call preview_order and show it; otherwise say there is nothing to confirm and ask what they'd like.");
   }
 
-  // 2. A change to the cart (or a pick from the last list).
+  // 2. "My usual" / "same as last time" (plan G16): memory from past orders.
+  if (USUAL_RE.test(t)) {
+    const u = input.usual;
+    if (!u) return act("other", "The user asked for their usual, but they have no past orders yet. Say so in one line and ask what they'd like.");
+    if (!u.can_reorder)
+      return act("other", `Their usual from ${u.restaurant.name} can't be reordered now (${u.why_not ?? "nothing on it is available"}). Say so and offer to find something similar.`);
+    const items = u.items.filter((i) => !i.not_available);
+    const missing = u.items.filter((i) => i.not_available);
+    return act(
+      "request",
+      `Reorder their usual from ${u.restaurant.name}: add_to_cart ${items.map((i) => `${i.dish_id} × ${i.quantity}`).join(", ")}` +
+        `${cart.length ? " (the cart already has items: if they're from another restaurant, ask before replacing)" : ""}.` +
+        `${missing.length ? ` Tell them ${missing.map((i) => `${i.name} (${i.not_available})`).join(", ")} can't be added now.` : ""}` +
+        " Then call preview_order and show it.",
+    );
+  }
+
+  // 3. A change to the cart (or a pick from the last list).
   let edit = parseEdit(text);
   if (edit?.type === "pick") {
     if (input.lastReplyHadOptions || !cart.length)
@@ -175,7 +194,7 @@ export function planTurn(input: {
     return act("edit", `Set ${it.name} (${it.dish_id}) to quantity ${qty}: call update_cart_item. ${after}`);
   }
 
-  // 3. A new request: is it specific enough to act on?
+  // 4. A new request: is it specific enough to act on?
   const words = t.split(" ");
   const hasFood =
     CONSTRAINT.test(t) || words.some((w) => w.length >= 3 && vocabulary.has(w)) || [...vocabulary].some((v) => v.includes(" ") && t.includes(v));
@@ -197,6 +216,17 @@ export function buildVocabulary(cuisines: Iterable<string>, dishNames: Iterable<
   for (const w of ["biryani", "pizza", "burger", "dosa", "idli", "thali", "noodles", "momos", "chaat", "roll", "rolls", "curry", "rice", "naan", "roti", "paratha", "sandwich", "salad", "pasta", "chinese", "italian"]) v.add(w);
   return v;
 }
+
+export type Usual = {
+  restaurant: { name: string };
+  items: { dish_id: string; name: string; quantity: number; not_available?: string }[];
+  can_reorder: boolean;
+  why_not?: string;
+};
+
+const USUAL_RE = new RegExp(
+  "\\b(my usual|the usual|usual order|same as (last time|before|usual)|same again|repeat (my |the )?(last |previous )?order|order (it )?again|last order again|wahi (wala|order)|phir se( wahi| same)?)\\b",
+);
 
 /** The checklist block for the system prompt. */
 export function planForPrompt(plan: Plan, step: OrderStep): string {

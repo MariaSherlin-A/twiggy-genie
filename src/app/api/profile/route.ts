@@ -4,11 +4,12 @@ import { currentUser } from "@/lib/auth";
 import { jsonError, readBody } from "@/lib/http";
 import { profileUpdateInput } from "@/lib/profile";
 import { updateProfile } from "@/lib/users";
+import { usualOrder } from "@/lib/commerce/orders";
 
 export async function GET(req: Request) {
   const user = await currentUser(req);
   if (!user) return jsonError(401, "not logged in");
-  return Response.json({ user });
+  return Response.json({ user, usual: await usualOrder(user) });
 }
 
 export async function PATCH(req: Request) {

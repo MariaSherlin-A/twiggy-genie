@@ -12,7 +12,14 @@ type TurnContext = {
   step?: OrderStep;
   language?: "English" | "Hinglish" | "Hindi";
   limit?: number | null;
+  usual?: { kind: string; restaurant: { name: string }; times_ordered: number; items: { dish_id: string; name: string; quantity: number; not_available?: string }[]; can_reorder: boolean; why_not?: string } | null;
 };
+
+function usualLine(u: NonNullable<TurnContext["usual"]>) {
+  const items = u.items.map((i) => `${i.quantity} × ${i.name} (${i.dish_id})${i.not_available ? ` [not available now: ${i.not_available}]` : ""}`).join("; ");
+  const label = u.kind === "usual" ? `Their usual (ordered ${u.times_ordered} times)` : "Their last order";
+  return `${label}: ${items} from ${u.restaurant.name}.${u.can_reorder ? "" : ` It can't be reordered now: ${u.why_not ?? "nothing on it is available"}.`}`;
+}
 
 function cartLine(cart: TurnContext["cart"]) {
   if (!cart.restaurant || cart.items.length === 0) return "empty";
@@ -36,7 +43,7 @@ User profile (from their account, already applied by every tool):
 - Allergens: ${user.allergens.length ? user.allergens.join(", ") : "none"}
 - Budget per order: ${user.budget ? "₹" + user.budget : "not set"}
 - Delivery address: ${user.address}
-Current cart: ${cartLine(turn.cart)}${turn.limit ? `\nSpending limit the user set in this chat: ₹${turn.limit} for the WHOLE order (not per dish). Choose dishes so the cart total stays within it, usually one dish; cart changes that go over it are refused.` : ""}
+Current cart: ${cartLine(turn.cart)}${turn.usual ? `\n${usualLine(turn.usual)}` : ""}${turn.limit ? `\nSpending limit the user set in this chat: ₹${turn.limit} for the WHOLE order (not per dish). Choose dishes so the cart total stays within it, usually one dish; cart changes that go over it are refused.` : ""}
 Local time: ${time} (India).
 
 ${INSTRUCTIONS}

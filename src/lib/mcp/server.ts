@@ -8,7 +8,7 @@ import { z } from "zod";
 import { getMenu, searchRestaurants } from "@/lib/commerce/browse";
 import { addToCart, clearCart, setCartQuantity, viewCart } from "@/lib/commerce/cart";
 import { CommerceError, refusalJSON } from "@/lib/commerce/errors";
-import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "@/lib/commerce/orders";
+import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder, usualOrder } from "@/lib/commerce/orders";
 import { HIGH_VALUE_TOTAL, MAX_QTY_PER_DISH } from "@/lib/commerce/rules";
 import type { User } from "@/lib/users";
 
@@ -95,11 +95,17 @@ export function buildMcpServer(user: User) {
     "get_profile",
     {
       title: "Get profile",
-      description: "The user's city, diet, allergens, budget and delivery address. All other tools already apply these.",
+      description:
+        "The user's city, diet, allergens, budget and delivery address (all other tools already apply these), " +
+        "plus their usual order from past orders, if any, re-checked against the profile now: offer it when they say 'my usual' or 'same as last time'.",
       outputSchema: OUT.profile,
       annotations: readOnly,
     },
-    () => run(async () => ({ user: { name: user.name, city: user.city, diet: user.diet, allergens: user.allergens, budget: user.budget, address: user.address } })),
+    () =>
+      run(async () => ({
+        user: { name: user.name, city: user.city, diet: user.diet, allergens: user.allergens, budget: user.budget, address: user.address },
+        usual: await usualOrder(user),
+      })),
   );
 
   server.registerTool(

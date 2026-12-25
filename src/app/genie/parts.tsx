@@ -181,18 +181,54 @@ export function PreviewCard({
 }
 
 /** Order placed confirmation, shown under place_order. */
-export function PlacedCard({ data }: { data: Record<string, unknown> }) {
+const LIVE_STEPS = ["placed", "preparing", "out_for_delivery", "delivered"] as const;
+const LIVE_LABEL: Record<string, string> = { placed: "Placed", preparing: "Preparing", out_for_delivery: "On the way", delivered: "Delivered", cancelled: "Cancelled" };
+
+/**
+ * The placed order, tracked live in the chat (plan G16). `live` is the latest
+ * status pushed over Server-Sent Events for this order, if any.
+ */
+export function PlacedCard({ data, live }: { data: Record<string, unknown>; live?: { status: string; minutes_remaining: number } | null }) {
+  const status = live?.status ?? "placed";
+  const reached = LIVE_STEPS.indexOf(status as (typeof LIVE_STEPS)[number]);
+  const done = status === "delivered";
+  const cancelled = status === "cancelled";
   return (
-    <section aria-label="Order placed" className="my-3 flex items-center gap-3 rounded-2xl border border-line bg-raised p-4">
-      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden className="shrink-0"><circle cx="14" cy="14" r="13" fill="#1f3a2a" /><path d="M8.5 14l3.8 3.8L19.5 10.5" stroke="#c5f04a" strokeWidth="2.2" fill="none" /></svg>
-      <span className="flex flex-col">
-        <span className="font-semibold">
-          Order {String(data.order_id)} placed · ₹{String(data.total)}
+    <section aria-label="Order placed" className="my-3 rounded-2xl border border-line bg-raised p-4">
+      <div className="flex items-center gap-3">
+        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden className="shrink-0"><circle cx="14" cy="14" r="13" fill={cancelled ? "#3a1d1a" : "#1f3a2a"} /><path d={cancelled ? "M9.5 9.5l9 9M18.5 9.5l-9 9" : "M8.5 14l3.8 3.8L19.5 10.5"} stroke={cancelled ? "#ff8a7a" : "#c5f04a"} strokeWidth="2.2" fill="none" /></svg>
+        <span className="flex flex-col">
+          <span className="font-semibold">
+            Order {String(data.order_id)} · ₹{String(data.total)}
+          </span>
+          <span className="text-[13px] text-muted" role="status" aria-live="polite">
+            {cancelled
+              ? "Cancelled."
+              : done
+                ? "Delivered. Enjoy your meal!"
+                : `${LIVE_LABEL[status] ?? status} · about ${live?.minutes_remaining ?? String(data.eta_minutes)} min to go${status === "placed" ? ". You can still cancel." : ""}`}
+          </span>
         </span>
-        <span className="text-[13px] text-muted">
-          Arrives in about {String(data.eta_minutes)} min. You can cancel while it says “placed”. Live status is in the side panel.
-        </span>
-      </span>
+        {live && !done && !cancelled && (
+          <span className="ml-auto flex items-center gap-1.5 font-mono text-[11px] text-accent" title="Updates arrive live from the server">
+            <span className="size-1.5 animate-pulse rounded-full bg-accent" aria-hidden />
+            LIVE
+          </span>
+        )}
+      </div>
+      {!cancelled && (
+        <ol className="mt-3 grid grid-cols-4 gap-1.5" aria-label="Order progress">
+          {LIVE_STEPS.map((step, i) => (
+            <li key={step} className="flex flex-col gap-1">
+              <span className={`h-1.5 rounded-full ${i <= reached ? "bg-accent" : "bg-line"}`} aria-hidden />
+              <span className={`text-[11px] ${i === reached ? "font-semibold text-ink" : "text-muted"}`}>
+                {LIVE_LABEL[step]}
+                {i <= reached ? <span className="sr-only"> (done)</span> : null}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }

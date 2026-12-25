@@ -198,6 +198,15 @@ function followChecklist(note: string, turn: Result[]): Step | null {
     if (note.includes("cart is empty")) return say("Happy to! Which dish would you like two of, and from which restaurant?");
     return say("Sure! What are you in the mood for: South Indian, North Indian, or something spicy under your budget?");
   }
+  // Plan G16: "Reorder their usual from X: add_to_cart D2114 × 2, D0007 × 1."
+  const usual = /Reorder their usual from .+?: add_to_cart ([^.(]+)/.exec(note);
+  if (usual) {
+    const wanted = [...usual[1].matchAll(/(D\d{4}) × (\d+)/g)].map((m) => ({ dish_id: m[1], quantity: Number(m[2]) }));
+    const added = turn.filter((r) => r.name === "add_to_cart").length;
+    if (added < wanted.length) return call("add_to_cart", wanted[added]);
+    if (!last(turn, "preview_order")) return call("preview_order");
+    return say("Here's your usual again. Say yes and I'll place it, or tell me what to change.");
+  }
   const set = /Set .+? \((D\d{4})\) to quantity (\d+)/.exec(note);
   const remove = /Remove .+? \((D\d{4})\): call update_cart_item/.exec(note);
   if (set || remove) {

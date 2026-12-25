@@ -12,7 +12,7 @@ import type { User } from "@/lib/users";
 import { catalogue } from "./catalogue";
 import { budgetWarnings, cartSummary } from "./cart";
 import { CommerceError } from "./errors";
-import { HIGH_VALUE_TOTAL, PREVIEW_TTL_MINUTES } from "./rules";
+import { HIGH_VALUE_TOTAL, PREVIEW_TTL_MINUTES, dishProblems } from "./rules";
 import { PLACED_MINUTES, computeStatus } from "./status";
 
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L
@@ -207,4 +207,46 @@ export async function cancelOrder(user: User, orderId: string) {
     RETURNING id`;
   if (!done.length) throw new CommerceError("cannot_cancel", "The restaurant has started preparing this order, so it can no longer be cancelled.");
   return { cancelled: true, ...(await trackOrder(user, o.id as string)) };
+}
+
+// ---- memory: "your usual" (plan G16) ----------------------------------------
+
+/**
+ * The user's usual order, from their own order history (cancelled orders
+ * don't count): the restaurant they ordered from most (at least twice), with
+ * the items of their latest order there. With one past order it is their
+ * "last order" instead. Each item is re-checked against the profile and the
+ * restaurant as they are now, so a reorder can't bring back a dish that is no
+ * longer safe for them or a closed restaurant.
+ */
+export async function usualOrder(user: User) {
+  const rows = await sql`
+    SELECT o.restaurant_id, count(*)::int AS times, max(o.placed_at) AS last_at
+    FROM orders o WHERE o.user_id = ${user.id} AND o.cancelled_at IS NULL
+    GROUP BY o.restaurant_id ORDER BY count(*) DESC, max(o.placed_at) DESC LIMIT 1`;
+  if (!rows.length) return null;
+  const top = rows[0] as { restaurant_id: string; times: number; last_at: Date };
+  const latest = await sql`
+    SELECT o.id, o.total FROM orders o
+    WHERE o.user_id = ${user.id} AND o.restaurant_id = ${top.restaurant_id} AND o.cancelled_at IS NULL
+    ORDER BY o.placed_at DESC LIMIT 1`;
+  const items = await sql`SELECT dish_id, name, price, quantity FROM order_items WHERE order_id = ${latest[0].id} ORDER BY dish_id`;
+  const { restaurants, dishes } = await catalogue();
+  const r = restaurants.get(top.restaurant_id);
+  const checked = items.map((i) => {
+    const d = dishes.get(i.dish_id as string);
+    const problems = d ? dishProblems(user, d) : ["no longer on the menu"];
+    return { dish_id: i.dish_id as string, name: i.name as string, quantity: i.quantity as number, price: (d?.price ?? i.price) as number, ...(problems.length ? { not_available: problems.join("; ") } : {}) };
+  });
+  const whyNot = !r ? "restaurant no longer listed" : !r.is_open ? "restaurant is closed" : r.city !== user.city ? `restaurant is in ${r.city}` : null;
+  return {
+    kind: top.times >= 2 ? ("usual" as const) : ("last_order" as const),
+    restaurant: { id: top.restaurant_id, name: r?.name ?? "unknown" },
+    times_ordered: top.times,
+    last_ordered_at: new Date(top.last_at).toISOString(),
+    items: checked,
+    total_now: checked.filter((i) => !i.not_available).reduce((n, i) => n + i.price * i.quantity, 0),
+    can_reorder: !whyNot && checked.some((i) => !i.not_available),
+    ...(whyNot ? { why_not: whyNot } : {}),
+  };
 }

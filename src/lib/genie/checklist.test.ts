@@ -167,3 +167,29 @@ describe("ask turns never invite made-up dishes", () => {
     expect(plan.note).toMatch(/name NO dishes, restaurants, prices or times/);
   });
 });
+
+describe("planTurn: 'my usual' (plan G16, memory)", async () => {
+  const { planTurn } = await import("./checklist");
+  const base = { saidYes: false, cart: [], previewId: null, askedLastTurn: false, vocabulary: new Set<string>() };
+  const usual = {
+    restaurant: { name: "Sweet Corner 85" },
+    items: [
+      { dish_id: "D2114", name: "Mysore Masala Dosa (Regular)", quantity: 2 },
+      { dish_id: "D2120", name: "Peanut Chutney", quantity: 1, not_available: "contains peanut (your allergen)" },
+    ],
+    can_reorder: true,
+  };
+  it.each(["my usual", "Order my usual from Sweet Corner 85", "same as last time", "repeat my last order", "wahi wala order"])("%j reorders the usual", (text) => {
+    const p = planTurn({ ...base, text, usual });
+    expect(p).toMatchObject({ mode: "act", kind: "request" });
+    expect(p.note).toContain("add_to_cart D2114 × 2");
+    expect(p.note).not.toContain("D2120 ×");
+    expect(p.note).toContain("Peanut Chutney (contains peanut");
+  });
+  it("says so when there is no history", () => {
+    expect(planTurn({ ...base, text: "my usual", usual: null }).note).toMatch(/no past orders/);
+  });
+  it("says why when it can't be reordered", () => {
+    expect(planTurn({ ...base, text: "my usual", usual: { ...usual, can_reorder: false, why_not: "restaurant is closed" } }).note).toMatch(/restaurant is closed/);
+  });
+});

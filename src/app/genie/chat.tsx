@@ -20,7 +20,10 @@ function suggestions(p: Profile | null): string[] {
   if (!p) return [];
   const budget = p.budget ? ` under ₹${p.budget}` : " under ₹300";
   const { idea } = mealNow();
+  // Plan G16: memory. Offer their usual first when it can be reordered.
+  const usual = p.usual?.can_reorder ? [`${p.usual.kind === "usual" ? "My usual" : "Same as last time"} from ${p.usual.restaurant.name}`] : [];
   return [
+    ...usual,
     idea + budget,
     p.diet === "jain" ? "A Jain-friendly thali" : "Best rated biryani near me",
     "What's in my cart?",
@@ -72,7 +75,10 @@ export function GenieChat() {
     fetch("/api/profile").then(async (r) => {
       if (cancelled) return;
       if (r.status === 401) router.replace("/login");
-      else if (r.ok) setProfile((await r.json()).user);
+      else if (r.ok) {
+        const j = await r.json();
+        setProfile({ ...j.user, usual: j.usual ?? null });
+      }
     });
     return () => {
       cancelled = true;
@@ -100,13 +106,25 @@ export function GenieChat() {
     };
   }, [finishedCartCalls, tick, reload]);
 
-  // Live order status while an order is in progress.
+  // Live order status while an order is in progress (plan G16): the server
+  // pushes changes over Server-Sent Events; the browser reconnects on its own.
+  // Polling every 15 s is only the fallback for browsers without EventSource.
   const live = !!order && !["delivered", "cancelled"].includes(order.status);
+  const liveId = live ? order.order_id : null;
   useEffect(() => {
-    if (!live) return;
-    const t = setInterval(() => setTick((n) => n + 1), 10_000);
-    return () => clearInterval(t);
-  }, [live]);
+    if (!liveId) return;
+    if (typeof EventSource === "undefined") {
+      const t = setInterval(() => setTick((n) => n + 1), 15_000);
+      return () => clearInterval(t);
+    }
+    const es = new EventSource(`/api/orders/${encodeURIComponent(liveId)}/stream`);
+    es.addEventListener("status", (e) => {
+      const o = JSON.parse((e as MessageEvent<string>).data) as Order;
+      setOrder((prev) => (prev && prev.order_id !== o.order_id ? prev : o));
+    });
+    es.addEventListener("end", () => es.close());
+    return () => es.close();
+  }, [liveId]);
 
   // Keep the newest message in view.
   const lastLen = JSON.stringify(messages.at(-1)?.parts ?? []).length;
@@ -270,7 +288,9 @@ export function GenieChat() {
                             }
                           />
                         )}
-                        {ok && p.toolName === "place_order" && <PlacedCard data={out.data} />}
+                        {ok && p.toolName === "place_order" && (
+                          <PlacedCard data={out.data} live={order && order.order_id === out.data.order_id ? order : null} />
+                        )}
                       </div>
                     );
                   })}

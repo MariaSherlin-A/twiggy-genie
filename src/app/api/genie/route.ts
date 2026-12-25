@@ -24,6 +24,7 @@ import {
 } from "@/lib/genie/turn";
 import { catalogue } from "@/lib/commerce/catalogue";
 import { viewCart } from "@/lib/commerce/cart";
+import { usualOrder } from "@/lib/commerce/orders";
 import { refusalJSON, type CommerceErrorCode } from "@/lib/commerce/errors";
 import { jsonError } from "@/lib/http";
 import { buildMcpServer } from "@/lib/mcp/server";
@@ -173,7 +174,7 @@ export async function POST(req: Request) {
     const limit = spendLimit(messages);
     const highValue = previewId ? highValueStatus(messages) : null;
     const tools = guardTools(await mcp.tools(), { previewId, userSaidYes: saidYes, user, limit, highValue });
-    const cart = await viewCart(user); // rule 6.3: the live cart, every turn
+    const [cart, usual] = await Promise.all([viewCart(user), usualOrder(user)]); // rule 6.3: the live cart, every turn; G16: memory
     const askedLastTurn = askedClarifyingLastTurn(messages);
 
     // Rules 6.1 and 6.2: the order step and the ask-or-act decision, in code.
@@ -186,6 +187,7 @@ export async function POST(req: Request) {
       lastReplyHadOptions: lastReplyHadOptions(messages),
       vocabulary: await foodVocabulary(),
       highValue,
+      usual,
     });
     const step = orderStep(cart.items, previewId, placedSinceLastPreview(messages));
     const { model, served } = genieModel((e, next) => {
@@ -196,7 +198,7 @@ export async function POST(req: Request) {
     let modelCalls = 0;
     const started = Date.now();
 
-    const system = geniePrompt(user, { cart, askedClarifyingLastTurn: askedLastTurn, plan, step, language: replyLanguage(text), limit });
+    const system = geniePrompt(user, { cart, askedClarifyingLastTurn: askedLastTurn, plan, step, language: replyLanguage(text), limit, usual });
     const result = streamText({
       model,
       system,
