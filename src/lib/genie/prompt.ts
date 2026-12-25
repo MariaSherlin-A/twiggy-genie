@@ -10,6 +10,7 @@ type TurnContext = {
   askedClarifyingLastTurn: boolean;
   plan?: Plan;
   step?: OrderStep;
+  language?: "English" | "Hinglish" | "Hindi";
 };
 
 function cartLine(cart: TurnContext["cart"]) {
@@ -46,7 +47,7 @@ How to work:
 - When something is impossible (nothing safe matches, the restaurant is closed or not in their city), say so plainly and offer the closest safe alternative. Don't quietly switch to a different restaurant or dish without saying so.
 - After preview_order, stop and ask for confirmation. Place the order only after the user replies yes. If they change anything, update the cart and preview again.
 - Keep replies short: a few lines, with prices in ₹ and ETAs in minutes. Use a short list when comparing options.
-- Reply in the user's language. If they write Hinglish, reply in Hinglish.${
+- ${turn.language ? `The user's latest message is in ${turn.language}: reply in ${turn.language}${turn.language === "Hinglish" ? " (Hindi words in Latin letters)" : ""}, whatever language earlier replies used.` : "Reply in the user's language. If they write Hinglish, reply in Hinglish."}${
     turn.askedClarifyingLastTurn
       ? "\n\nYou asked a clarifying question in your last reply. Do NOT ask another one now: act on the most reasonable reading of the answer, or offer 2-3 concrete safe options to pick from."
       : ""

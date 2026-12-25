@@ -83,7 +83,9 @@ describe("planTurn: the G13 conversations", () => {
   it("'swap the paneer for dal makhani' removes and adds, keeping the quantity", () => {
     const p = plan("swap the paneer for dal makhani", [PANEER, NAAN]);
     expect(p.note).toContain('for "dal makhani"');
-    expect(p.note).toContain("Remove D0105");
+    expect(p.note).toContain("update_cart_item D0105 quantity 0");
+    expect(p.note).toMatch(/add_to_cart the replacement with quantity \d/);
+    expect(p.note).toContain("preview_order");
   });
 
   it("'something nice' asks one question (intent 4)", () => {
@@ -143,4 +145,25 @@ describe("all 40 dataset intents (fresh user, empty cart)", () => {
       expect(plan(text).mode === "ask").toBe(shouldAsk);
     },
   );
+});
+
+describe("replyLanguage", () => {
+  it("reads the language from the user's own message", async () => {
+    const { replyLanguage } = await import("./checklist");
+    expect(replyLanguage("something nice")).toBe("English");
+    expect(replyLanguage("swap the paneer for Dal Makhani")).toBe("English");
+    expect(replyLanguage("make it two")).toBe("English");
+    expect(replyLanguage("kuch spicy chahiye 300 ke andar")).toBe("Hinglish");
+    expect(replyLanguage("paneer hatao, dal makhani ki jagah")).toBe("Hinglish");
+    expect(replyLanguage("मुझे डोसा चाहिए")).toBe("Hindi");
+  });
+});
+
+describe("ask turns never invite made-up dishes", () => {
+  it("tells the model not to name dishes or prices when tools are off", async () => {
+    const { planTurn } = await import("./checklist");
+    const plan = planTurn({ text: "something nice", saidYes: false, cart: [], previewId: null, askedLastTurn: false, lastReplyHadOptions: false, vocabulary: new Set(["dosa"]) });
+    expect(plan.mode).toBe("ask");
+    expect(plan.note).toMatch(/name NO dishes, restaurants, prices or times/);
+  });
 });

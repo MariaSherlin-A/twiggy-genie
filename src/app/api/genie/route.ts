@@ -8,9 +8,10 @@ import { convertToModelMessages, stepCountIs, streamText, type ToolSet, type UIM
 import { currentUser } from "@/lib/auth";
 import { genieConfigured, genieModel } from "@/lib/genie/model";
 import { geniePrompt } from "@/lib/genie/prompt";
-import { buildVocabulary, orderStep, planTurn } from "@/lib/genie/checklist";
+import { buildVocabulary, orderStep, planTurn, replyLanguage } from "@/lib/genie/checklist";
 import {
   askedClarifyingLastTurn,
+  cartChangedWithoutPreview,
   currentPreviewId,
   isYes,
   lastReplyHadOptions,
@@ -152,9 +153,10 @@ export async function POST(req: Request) {
       console.warn("genie: primary model failed, using fallback", e instanceof Error ? e.message : e);
     });
 
+    const system = geniePrompt(user, { cart, askedClarifyingLastTurn: askedLastTurn, plan, step, language: replyLanguage(text) });
     const result = streamText({
       model,
-      system: geniePrompt(user, { cart, askedClarifyingLastTurn: askedLastTurn, plan, step }),
+      system,
       temperature: TEMPERATURE,
       messages: await convertToModelMessages(messages, { ignoreIncompleteToolCalls: true }),
       tools,
@@ -166,6 +168,18 @@ export async function POST(req: Request) {
           ? { activeTools: ["place_order", "view_cart", "track_order"] }
           : {}),
       stopWhen: stepCountIs(plan.mode === "ask" ? 1 : MAX_STEPS),
+      // A cart change should end with a fresh preview. Once the cart has changed
+      // with no preview since, each later step carries a reminder. All tools stay
+      // offered (a swap still needs add_to_cart after the removal), and the choice
+      // isn't forced: Groq's gpt-oss errors when a forced tool call is skipped.
+      ...(plan.mode === "act" && plan.kind !== "confirm"
+        ? {
+            prepareStep: ({ steps }: { steps: { toolResults?: { toolName: string; output?: unknown }[] }[] }) =>
+              cartChangedWithoutPreview(steps)
+                ? { system: `${system}\n\nReminder (from code): the cart changed in this turn and there is no fresh preview yet. Finish any remaining cart steps, then call preview_order before you reply.` }
+                : undefined,
+          }
+        : {}),
       abortSignal: req.signal,
       onFinish: close,
       onAbort: close,

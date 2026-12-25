@@ -154,7 +154,7 @@ export function planTurn(input: {
     if (edit.type === "remove") return act("edit", `Remove ${it.name} (${it.dish_id}): call update_cart_item with quantity 0. ${after}`);
     if (edit.type === "swap") {
       return edit.replacement
-        ? act("swap", `Swap ${it.name} (${it.dish_id}) for "${edit.replacement}": find it with get_menu on the same restaurant (or search_restaurants if it isn't there; adding from another restaurant needs replace_cart and you must say so). Remove ${it.dish_id} with update_cart_item quantity 0 and add the replacement with the same quantity (${it.quantity}). ${after}`)
+        ? act("swap", `Swap ${it.name} (${it.dish_id}) for "${edit.replacement}". Do ALL of these steps in this turn, in order: (1) get_menu for the same restaurant and find the dish id for "${edit.replacement}" (if it isn't there or isn't safe, say so, change nothing and offer 2-3 safe dishes from that menu); (2) update_cart_item ${it.dish_id} quantity 0; (3) add_to_cart the replacement with quantity ${it.quantity}; (4) preview_order and show it. Don't stop after step 2.`)
         : act("swap", `The user wants to swap ${it.name} (${it.dish_id}) but didn't say for what. Call get_menu for the same restaurant and offer 2-3 safe alternatives in ONE question. Don't change the cart yet.`);
     }
     const qty = edit.type === "add" ? it.quantity + edit.quantity : edit.type === "double" ? it.quantity * 2 : edit.quantity;
@@ -167,7 +167,7 @@ export function planTurn(input: {
   const hasFood =
     CONSTRAINT.test(t) || words.some((w) => w.length >= 3 && vocabulary.has(w)) || [...vocabulary].some((v) => v.includes(" ") && t.includes(v));
   if (REQUEST.test(t) && !hasFood && words.length <= 12)
-    return ask("vague_request", [], "The request doesn't say what kind of food. Ask ONE short question (cuisine, a dish, or veg/spicy/budget), offering 2-3 example choices that fit their profile.");
+    return ask("vague_request", [], "The request doesn't say what kind of food. Ask ONE short question, offering 2-3 kinds of food as examples (for example South Indian, North Indian, Chinese, or spicy / light). Tools are off, so name NO dishes, restaurants, prices or times: you have not searched yet.");
   if (hasFood) return act("request", "Search with tool filters from the message (budget as max_price, time as max_eta_minutes, spicy as min_spice 3) and show 2-3 safe options, or add the dish if they named one exactly.");
   return act("other", "Answer directly; use tools for any fact.");
 }
@@ -190,4 +190,13 @@ export function planForPrompt(plan: Plan, step: OrderStep): string {
   return `Order step (tracked in code): ${step}.
 Checklist for this turn (decided in code): ${plan.mode === "ask" ? "ASK ONE QUESTION. Tools are off for this reply." : "ACT."}
 ${plan.note}`;
+}
+
+const HINGLISH = /\b(kya|hai|hain|karo|kar|mujhe|mujhko|chahiye|aur|nahi|nahin|haan|ji|wala|wali|jagah|hatao|dena|dedo|bhai|kuch|accha|acha|thoda|zyada|khana|khaana|batao|bhejo|mangao|ek|teen|chaar)\b/;
+
+/** The language to reply in, from the user's latest message (decided in code, not by the model). */
+export function replyLanguage(text: string): "English" | "Hinglish" | "Hindi" {
+  if (/[\u0900-\u097F]/.test(text)) return "Hindi";
+  const words = normalise(text).split(" ").filter((w) => HINGLISH.test(w));
+  return words.length > 0 ? "Hinglish" : "English";
 }

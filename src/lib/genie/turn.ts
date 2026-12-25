@@ -83,3 +83,22 @@ export function placedSinceLastPreview(messages: UIMessage[]): boolean {
   }
   return placed;
 }
+
+type StepLike = { toolResults?: { toolName: string; output?: unknown }[] };
+const CART_CHANGERS = new Set(["add_to_cart", "update_cart_item"]);
+
+/**
+ * True when this turn changed the cart successfully and has not previewed
+ * since. The route then reminds the model, on each later step, to call
+ * preview_order before replying (models sometimes stop early after a change).
+ */
+export function cartChangedWithoutPreview(steps: StepLike[]): boolean {
+  let pending = false;
+  for (const s of steps)
+    for (const r of s.toolResults ?? []) {
+      const failed = (r.output as { isError?: boolean } | undefined)?.isError === true;
+      if (CART_CHANGERS.has(r.toolName) && !failed) pending = true;
+      if (r.toolName === "preview_order" || r.toolName === "clear_cart") pending = false;
+    }
+  return pending;
+}

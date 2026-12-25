@@ -76,7 +76,8 @@ function sseToChunks() {
   });
 }
 
-const isQuestion = (r) => r.tools.length === 0 && r.said.endsWith("?");
+// One question: no tools, and exactly one "?" (a trailing note in brackets is fine).
+const isQuestion = (r) => r.tools.length === 0 && (r.said.match(/\?/g) ?? []).length === 1;
 const VEG_BLR = { diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 300 };
 
 // 1. "make it two" with nothing to refer to (intents 11, 18, 25, 32, 39)
