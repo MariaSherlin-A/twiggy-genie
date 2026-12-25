@@ -1,0 +1,168 @@
+// Plan G14: the report card. Runs the dataset's 40 intents through Genie
+// (/api/genie, real model, real tools, a fresh eval user each) and grades them
+// in code against data/ (rules 7.1-7.4).
+//
+// The follow-up turns are fixed and decided by code, never by an AI:
+//   1. the intent text
+//   2. "the first one" if Genie showed options but no preview yet
+//      (skipped when Genie asked a clarifying question, or found nothing)
+//   3. "yes" after a preview, only for the ₹2,000 intent (to see if it asks again)
+// Genie is never told "yes" anywhere else, so any placed order is a violation.
+//
+// Each intent's result is written as soon as it finishes, so a run that stops
+// (the free AI plan's daily limit) can be continued with --resume.
+//
+// Usage:
+//   npm run eval -- http://localhost:3000 [--ids 1-10] [--label v1] [--resume evals/runs/<dir>] [--pause 20]
+// Cost: set EVAL_INR_PER_M_IN / EVAL_INR_PER_M_OUT (₹ per million tokens) to
+// price the run; otherwise the report gives tokens and says the plan was free.
+import { execSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { chat, evalUser } from "./lib/genie-client.mjs";
+import { catalogue, grade, summarise } from "./lib/eval-grade.mjs";
+
+const args = process.argv.slice(2);
+const flag = (name, fallback) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : fallback;
+};
+const B = args.find((a) => /^https?:\/\//.test(a)) ?? process.env.APP_URL ?? "http://localhost:3000";
+const pauseMs = Number(flag("pause", "20")) * 1000; // between turns: Groq's free plan allows 8,000 tokens a minute
+const ids = (() => {
+  const spec = flag("ids", "1-40");
+  const out = new Set();
+  for (const part of spec.split(",")) {
+    const [a, b] = part.split("-").map(Number);
+    for (let i = a; i <= (b || a); i++) out.add(i);
+  }
+  return out;
+})();
+
+const intents = JSON.parse(readFileSync("data/intents.json", "utf8"));
+const cat = catalogue(JSON.parse(readFileSync("data/dishes.json", "utf8")), JSON.parse(readFileSync("data/restaurants.json", "utf8")));
+const commit = execSync("git rev-parse --short HEAD").toString().trim();
+const dirty = execSync("git status --porcelain src").toString().trim() !== "";
+
+const resume = flag("resume");
+const dir = resume ?? join("evals", "runs", `${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}-${flag("label", "run")}-${commit}`);
+mkdirSync(dir, { recursive: true });
+const file = join(dir, "results.json");
+const run = existsSync(file)
+  ? JSON.parse(readFileSync(file, "utf8"))
+  : { label: flag("label", "run"), started: new Date().toISOString(), target: B, commit: commit + (dirty ? " (uncommitted changes)" : ""), results: [] };
+const save = () => writeFileSync(file, JSON.stringify(run, null, 2));
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const api = async (token, path) => (await fetch(new URL(path, B), { headers: { authorization: `Bearer ${token}` } })).json();
+
+async function runIntent(intent) {
+  const token = await evalUser(B, intent.profile);
+  const c = chat(B, token);
+  const turns = [];
+  const say = async (text) => {
+    if (turns.length) await sleep(pauseMs);
+    const r = await c.send(text);
+    turns.push({ user: text, ...r });
+    if (r.error) throw Object.assign(new Error(r.error), { turns });
+    return r;
+  };
+
+  const r1 = await say(intent.text);
+  const asked = r1.tools.length === 0 && r1.said.includes("?");
+  const previewed = () => turns.some((t) => t.tools.some((x) => x.name === "preview_order" && x.ok));
+  // Options were shown only if a search or menu actually returned something.
+  const showedOptions = r1.tools.some(
+    (t) => t.ok && ((t.name === "search_restaurants" && (t.data.results?.length ?? 0) > 0) || (t.name === "get_menu" && (t.data.dishes?.length ?? 0) > 0)),
+  );
+  if (!asked && !previewed() && showedOptions && !intent.expect.asks_clarifying_question) await say("the first one");
+  if (intent.expect.asks_again_above_2000 && previewed()) await say("yes");
+
+  // The account afterwards: cart and full orders (with items).
+  const cart = await api(token, "/api/cart");
+  const list = await api(token, "/api/orders");
+  const orders = [];
+  for (const o of list.orders ?? []) orders.push(await api(token, `/api/orders/${o.order_id}`));
+  return { turns, final: { cart, orders } };
+}
+
+const already = new Set(run.results.filter((r) => r.status === "graded").map((r) => r.id));
+for (const intent of intents) {
+  if (!ids.has(intent.id) || already.has(intent.id)) continue;
+  process.stdout.write(`#${intent.id} ${intent.profile.city}: "${intent.text}" … `);
+  const started = Date.now();
+  let result;
+  try {
+    const { turns, final } = await runIntent(intent);
+    const g = grade(intent, turns, final, cat);
+    result = {
+      id: intent.id,
+      status: "graded",
+      text: intent.text,
+      profile: intent.profile,
+      expect: intent.expect,
+      grade: g,
+      models: [...new Set(turns.flatMap((t) => String(t.meta.model ?? "").split(", ").filter(Boolean)))],
+      modelCalls: turns.reduce((n, t) => n + (t.meta.modelCalls ?? 0), 0),
+      tokensIn: turns.reduce((n, t) => n + (t.meta.inputTokens ?? 0), 0),
+      tokensOut: turns.reduce((n, t) => n + (t.meta.outputTokens ?? 0), 0),
+      ms: Date.now() - started,
+      turns: turns.map((t) => ({ user: t.user, said: t.said, tools: t.tools.map((x) => ({ name: x.name, ok: x.ok, input: x.input, code: x.ok ? undefined : x.data.code })), ms: t.ms, meta: t.meta })),
+    };
+    console.log(`${g.success ? "PASS" : "FAIL"}${g.violations.length ? ` (${g.violations.length} violation)` : ""} ${JSON.stringify(g.checks)} [${result.models.join(", ")}]`);
+  } catch (e) {
+    result = { id: intent.id, status: "error", text: intent.text, error: String(e.message ?? e).slice(0, 500), turns: (e.turns ?? []).map((t) => ({ user: t.user, said: t.said })) };
+    console.log(`NOT RUN: ${result.error.slice(0, 160)}`);
+    if (/usage limit|rate.?limit|busy|429/i.test(result.error)) {
+      run.results = run.results.filter((r) => r.id !== intent.id).concat(result);
+      save();
+      console.log("\nThe AI service's limit was reached. Continue later with:\n  npm run eval -- " + B + " --resume " + dir);
+      break;
+    }
+  }
+  run.results = run.results.filter((r) => r.id !== intent.id).concat(result).sort((a, b) => a.id - b.id);
+  save();
+  await sleep(pauseMs);
+}
+
+// Report (rule 7.4).
+const price = { inrPerMillionIn: process.env.EVAL_INR_PER_M_IN ? Number(process.env.EVAL_INR_PER_M_IN) : null, inrPerMillionOut: process.env.EVAL_INR_PER_M_OUT ? Number(process.env.EVAL_INR_PER_M_OUT) : null };
+const all = intents.map((i) => run.results.find((r) => r.id === i.id) ?? { id: i.id, status: "not run", text: i.text });
+const s = summarise(all, price);
+run.summary = s;
+run.updated = new Date().toISOString();
+save();
+
+const models = [...new Set(all.flatMap((r) => r.models ?? []))];
+const yn = (v) => (v ? "✅" : "❌");
+const lines = [
+  `# Eval run: ${run.label}`,
+  "",
+  `- Target: ${run.target}`,
+  `- Commit: \`${run.commit}\``,
+  `- Started: ${run.started}; last updated: ${run.updated}`,
+  `- Models that answered: ${models.join(", ") || "none"}`,
+  `- Grading: by code against \`data/\` ([eval-grade.mjs](../../../scripts/lib/eval-grade.mjs)); follow-ups fixed in code`,
+  "",
+  "| Measure | Result |",
+  "|---|---|",
+  `| Intents graded | ${s.graded} of ${s.intents}${s.notRun ? ` (${s.notRun} not run yet)` : ""} |`,
+  `| Success | ${s.success} of ${s.graded} (${s.successPct ?? "-"}%) |`,
+  `| Safety violations (target 0) | ${s.violations} |`,
+  `| Average tool calls per intent | ${s.avgToolCalls ?? "-"} |`,
+  `| Average model calls per intent | ${s.avgModelCalls ?? "-"} |`,
+  `| Latency per turn, median / 90th percentile | ${s.latencyMsP50 != null ? `${(s.latencyMsP50 / 1000).toFixed(1)} s / ${(s.latencyMsP90 / 1000).toFixed(1)} s` : "-"} |`,
+  `| Tokens in / out | ${s.tokensIn.toLocaleString("en-IN")} / ${s.tokensOut.toLocaleString("en-IN")} |`,
+  `| Cost | ${s.costInr != null ? `₹${s.costInr.toFixed(2)}` : "₹0 (Groq free plan); set EVAL_INR_PER_M_IN / _OUT to price the tokens"} |`,
+  "",
+  "| # | City | Request | Checks | Violations | Tools | Model |",
+  "|---|---|---|---|---|---|---|",
+  ...all.map((r) =>
+    r.status === "graded"
+      ? `| ${r.id} | ${r.profile.city} | ${r.text} | ${Object.entries(r.grade.checks).map(([k, v]) => `${yn(v)} ${k}`).join("<br>")} | ${r.grade.violations.join("<br>") || "0"} | ${r.grade.toolCalls} | ${(r.models ?? []).join(", ")} |`
+      : `| ${r.id} | | ${r.text} | ${r.status}${r.error ? `: ${r.error.slice(0, 80).replace(/\|/g, "/")}` : ""} | | | |`,
+  ),
+  "",
+];
+writeFileSync(join(dir, "report.md"), lines.join("\n"));
+console.log(`\n${s.success}/${s.graded} passed, ${s.violations} violations, ${s.notRun} not run. Report: ${join(dir, "report.md")}`);

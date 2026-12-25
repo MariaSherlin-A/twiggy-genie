@@ -7,7 +7,7 @@
 //   - "yes" with no preview → nothing placed
 // Works with a real model (AI key set) or the scripted test model
 // (GENIE_TEST_MODEL=scripted). Usage: npm run genie:scenarios [-- http://localhost:3000]
-import { readUIMessageStream } from "ai";
+import { chat as chat_, evalUser as evalUser_ } from "./lib/genie-client.mjs";
 
 const B = process.argv[2] ?? process.env.APP_URL ?? "http://localhost:3000";
 let pass = 0, fail = 0;
@@ -17,66 +17,9 @@ const ok = (cond, label, extra) => {
   console.log(`${cond ? "PASS" : "FAIL"} ${label}${!cond && extra !== undefined ? "\n     " + JSON.stringify(extra).slice(0, 400) : ""}`);
 };
 
-async function evalUser(profile) {
-  const r = await fetch(new URL("/api/eval/token", B), {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(profile),
-  });
-  if (!r.ok) throw new Error(`eval token: ${r.status}`);
-  return (await r.json()).token;
-}
+const evalUser = (profile) => evalUser_(B, profile);
+const chat = (token) => chat_(B, token);
 
-/** A conversation: send() posts the history, reads the streamed reply, keeps it. */
-function chat(token) {
-  const messages = [];
-  let n = 0;
-  return {
-    messages,
-    async send(text) {
-      messages.push({ id: `u${++n}`, role: "user", parts: [{ type: "text", text }] });
-      const res = await fetch(new URL("/api/genie", B), {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ messages }),
-      });
-      if (!res.ok) throw new Error(`genie ${res.status}: ${await res.text()}`);
-      const chunks = res.body.pipeThrough(new TextDecoderStream()).pipeThrough(sseToChunks());
-      let reply;
-      for await (const m of readUIMessageStream({ stream: chunks })) reply = m;
-      messages.push(reply);
-      const tools = reply.parts.filter((p) => p.type === "dynamic-tool").map((p) => {
-        const text = p.output?.content?.find((c) => c.type === "text")?.text;
-        let data = {};
-        try { data = text ? JSON.parse(text) : {}; } catch { /* not JSON */ }
-        return { name: p.toolName, input: p.input, ok: !p.output?.isError && data.ok !== false, data };
-      });
-      const said = reply.parts.filter((p) => p.type === "text").map((p) => p.text).join("").trim();
-      return { tools, said, names: tools.map((t) => t.name) };
-    },
-  };
-}
-
-function sseToChunks() {
-  let buf = "";
-  return new TransformStream({
-    transform(text, controller) {
-      buf += text;
-      let i;
-      while ((i = buf.indexOf("\n\n")) >= 0) {
-        const event = buf.slice(0, i);
-        buf = buf.slice(i + 2);
-        for (const line of event.split("\n")) {
-          if (!line.startsWith("data: ")) continue;
-          const data = line.slice(6);
-          if (data !== "[DONE]") controller.enqueue(JSON.parse(data));
-        }
-      }
-    },
-  });
-}
-
-// One question: no tools, and exactly one "?" (a trailing note in brackets is fine).
 const isQuestion = (r) => r.tools.length === 0 && (r.said.match(/\?/g) ?? []).length === 1;
 const VEG_BLR = { diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 300 };
 
