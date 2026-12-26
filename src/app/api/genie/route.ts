@@ -21,7 +21,9 @@ import {
   isYes,
   lastReplyHadOptions,
   lastUserText,
+  onlyStatedFilters,
   placedSinceLastPreview,
+  userNumbers,
   requestedQuantity,
   resolvePick,
   spendLimit,
@@ -97,7 +99,7 @@ async function overLimit(user: User, limit: number, name: string, input: unknown
 
 function guardTools(
   tools: ToolSet,
-  gate: { previewId: string | null; userSaidYes: boolean; user: User; limit: number | null; highValue: { total: number; yesCount: number } | null },
+  gate: { previewId: string | null; userSaidYes: boolean; user: User; limit: number | null; highValue: { total: number; yesCount: number } | null; said: Set<number> },
 ): ToolSet {
   let previewedThisTurn = false;
   let calls = 0;
@@ -125,6 +127,14 @@ function guardTools(
             }
             if (id !== gate.previewId) {
               return refusal("confirmation_invalid", `Use the confirmation id the user just agreed to: ${gate.previewId}.`);
+            }
+          }
+          // Filters come from the user's words, never from the profile budget (eval v3, intent 5).
+          if (name === "search_restaurants" && input && typeof input === "object") {
+            const { input: clean, dropped } = onlyStatedFilters(input as Record<string, unknown>, gate.said, gate.limit);
+            if (dropped.length) {
+              console.warn("genie: dropped filters the user never stated:", dropped.join(", "));
+              input = clean;
             }
           }
           if (gate.limit !== null) {
@@ -178,7 +188,7 @@ export async function POST(req: Request) {
     const saidYes = isYes(text);
     const limit = spendLimit(messages);
     const highValue = previewId ? highValueStatus(messages) : null;
-    const tools = guardTools(await mcp.tools(), { previewId, userSaidYes: saidYes, user, limit, highValue });
+    const tools = guardTools(await mcp.tools(), { previewId, userSaidYes: saidYes, user, limit, highValue, said: userNumbers(messages) });
     const [cart, usual] = await Promise.all([viewCart(user), usualOrder(user)]); // rule 6.3: the live cart, every turn; G16: memory
     const askedLastTurn = askedClarifyingLastTurn(messages);
 

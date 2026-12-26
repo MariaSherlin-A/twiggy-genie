@@ -263,3 +263,32 @@ export function requestedQuantity(messages: UIMessage[]): number | null {
   return null;
 }
 const toQty = (w: string) => (/^\d+$/.test(w) ? Number(w) : QTY_WORDS[w]);
+
+// ---- filters only from the user's own words (eval v3, intent 5) -------------
+// The model once divided the profile budget (₹400) by the quantity (10) and
+// searched with max_price 40, so nothing came back. A price or time filter is
+// kept only if the user said that number (or it is their chat limit); the
+// profile budget is a warning, never a search filter (rule 5.3).
+
+export function userNumbers(messages: UIMessage[]): Set<number> {
+  const nums = new Set<number>();
+  for (const m of messages) {
+    if (m.role !== "user") continue;
+    const t = m.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ");
+    for (const n of t.match(/\d{1,6}/g) ?? []) nums.add(Number(n));
+  }
+  return nums;
+}
+
+export function onlyStatedFilters<T extends Record<string, unknown>>(input: T, said: Set<number>, limit: number | null): { input: T; dropped: string[] } {
+  const out: Record<string, unknown> = { ...input };
+  const dropped: string[] = [];
+  for (const key of ["max_price", "max_eta_minutes"]) {
+    const v = out[key];
+    if (typeof v !== "number") continue;
+    if (said.has(v) || (key === "max_price" && v === limit)) continue;
+    delete out[key];
+    dropped.push(`${key} ${v}`);
+  }
+  return { input: out as T, dropped };
+}
