@@ -6,6 +6,8 @@ Built solo for India AI Open 2026, Round 2 (AI Engineer · Build).
 
 **Live:** https://twiggy-genie-five-indol.vercel.app · Health: [/api/health](https://twiggy-genie-five-indol.vercel.app/api/health)
 
+**The product model** (who it is for, what award-winning food apps taught it, and how each part follows): [docs/product-model.md](docs/product-model.md)
+
 ## Try it in 10 seconds
 
 1. Open [/login](https://twiggy-genie-five-indol.vercel.app/login) and click **Asha** (veg, peanut allergy, ₹300 budget, Bengaluru). You get your own fresh copy of her account.
