@@ -100,6 +100,6 @@ describe("cooldownMs", () => {
     expect(cooldownMs(new Error("429 Too Many Requests"))).toBe(60_000);
   });
   it("is 0 for other errors", () => {
-    expect(cooldownMs(new Error("Invalid API key"))).toBe(0);
+    expect(cooldownMs(new Error("Service unavailable, overloaded"))).toBe(0);
   });
 });
