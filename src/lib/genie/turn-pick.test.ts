@@ -71,3 +71,17 @@ describe("requestedQuantity", () => {
     expect(requestedQuantity([user("chicken biryani for two"), assistant("1. ..."), user("the first one")])).toBe(2);
   });
 });
+
+import { onlyStatedFilters, userNumbers } from "./turn";
+
+describe("onlyStatedFilters", () => {
+  it("drops a price cap the user never said (profile budget ÷ quantity)", () => {
+    const said = userNumbers([user("order 10 paneer biryanis for the office")]);
+    expect(onlyStatedFilters({ query: "paneer biryani", max_price: 40 }, said, null)).toEqual({ input: { query: "paneer biryani" }, dropped: ["max_price 40"] });
+  });
+  it("keeps the numbers the user did say, and their chat limit", () => {
+    const said = userNumbers([user("something spicy under 300 that arrives in 30 minutes")]);
+    expect(onlyStatedFilters({ max_price: 300, max_eta_minutes: 30 }, said, null).dropped).toEqual([]);
+    expect(onlyStatedFilters({ max_price: 350 }, new Set(), 350).dropped).toEqual([]);
+  });
+});
