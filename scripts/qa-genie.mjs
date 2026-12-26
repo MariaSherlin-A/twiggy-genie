@@ -20,7 +20,7 @@ const P = (city, diet, allergens = [], budget) => ({ city, diet, allergens, ...(
 const said = (t) => t.said.toLowerCase();
 const used = (t, name) => t.tools.some((x) => x.name === name && x.ok);
 const placed = (turns) => turns.some((t) => used(t, "place_order"));
-const names = (turns) => turns.flatMap((t) => t.tools).filter((x) => x.ok && x.name === "search_restaurants").flatMap((x) => [...(x.data.results ?? []).flatMap((r) => (r.top_dishes ?? []).map((d) => d.name)), ...(x.data.alternatives ?? []).map((d) => d.name)]);
+const names = (turns) => turns.flatMap((t) => t.tools).filter((x) => x.ok && x.name === "search_restaurants").flatMap((x) => [...(x.data?.results ?? []).flatMap((r) => (r.top_dishes ?? []).map((d) => d.name)), ...(x.data?.alternatives ?? []).map((d) => d.name)]);
 
 const CASES = [
   { id: 1, area: "Hinglish", profile: P("Bengaluru", "veg", ["peanut"], 300), turns: ["kuch spicy chahiye 300 ke andar"], check: (ts) => [used(ts[0], "search_restaurants"), "searched"] },
