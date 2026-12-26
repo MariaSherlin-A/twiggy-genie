@@ -355,3 +355,78 @@ export function ChoicePicker({ choices, disabled, onPick }: { choices: Choices; 
     </div>
   );
 }
+
+// ---- pick cards ---------------------------------------------------------
+
+type PickDish = { id: string; name: string; price: number; veg_type: string; spice_level: number; rating: number; eta_minutes: number; restaurant: string };
+
+/** Up to 3 best safe dishes from a search: the results' top dishes, or the alternatives when nothing matched. */
+export function picksFrom(data: Record<string, unknown>, budget?: number | null): PickDish[] {
+  const fits = (d: { price: number }) => !budget || d.price <= budget;
+  const alts = (data.alternatives as (Omit<PickDish, "restaurant"> & { restaurant: string })[] | undefined) ?? [];
+  if (data.nothing_matched === true) return [...alts.filter(fits), ...alts.filter((d) => !fits(d))].slice(0, 3);
+  const results = (data.results as { name: string; is_open?: boolean; top_dishes?: Omit<PickDish, "restaurant">[] }[] | undefined) ?? [];
+  const picks: PickDish[] = [];
+  // One dish from each of the top restaurants first, so the 3 picks are 3 real choices.
+  for (const r of results) {
+    if (r.is_open === false) continue;
+    // The best-rated dish within the budget, else the best-rated one.
+    const d = r.top_dishes?.find(fits) ?? r.top_dishes?.[0];
+    if (d) picks.push({ ...d, restaurant: r.name });
+    if (picks.length === 3) break;
+  }
+  return [...picks.filter(fits), ...picks.filter((d) => !fits(d))];
+}
+
+const SPICE = ["Not spicy", "Mild", "Mild", "Medium", "Spicy", "Very spicy"];
+
+/**
+ * At most 3 tappable picks under a search (plan: "decide in seconds"). A tap
+ * sends a plain sentence to Genie, so the same rules and confirmation apply.
+ */
+export function PickCards({ data, budget, disabled, onPick }: { data: Record<string, unknown>; budget?: number | null; disabled: boolean; onPick: (text: string) => void }) {
+  const picks = picksFrom(data, budget);
+  if (!picks.length) return null;
+  const best = Math.min(...picks.map((p) => p.eta_minutes));
+  return (
+    <div className="my-2">
+      <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-muted">
+        {data.nothing_matched === true ? "Not on the menu here, but these fit you" : "Top picks for you"}
+      </p>
+      <ul className="grid gap-2.5 sm:grid-cols-3">
+        {picks.map((p, i) => (
+          <li key={p.id} className="animate-rise" style={{ animationDelay: `${i * 70}ms` }}>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => onPick(`Add 1 ${p.name} from ${p.restaurant} and show me the order preview`)}
+              className="group flex h-full w-full flex-col gap-1.5 rounded-2xl border border-line bg-surface p-3.5 text-left shadow-card transition hover:-translate-y-0.5 hover:border-accent hover:shadow-lift focus-visible:border-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent-soft disabled:pointer-events-none disabled:opacity-60"
+            >
+              <span className="flex items-start gap-2">
+                <span
+                  aria-label={p.veg_type === "nonveg" ? "Non-veg" : p.veg_type === "egg" ? "Contains egg" : "Veg"}
+                  className={`mt-1 grid size-3.5 shrink-0 place-items-center rounded-[3px] border-[1.5px] ${p.veg_type === "nonveg" ? "border-danger" : p.veg_type === "egg" ? "border-warn" : "border-ok"}`}
+                >
+                  <span className={`size-1.5 rounded-full ${p.veg_type === "nonveg" ? "bg-danger" : p.veg_type === "egg" ? "bg-warn" : "bg-ok"}`} />
+                </span>
+                <span className="font-display text-[15px] font-bold leading-snug">{p.name}</span>
+              </span>
+              <span className="truncate text-[13px] text-muted">{p.restaurant}</span>
+              <span className="flex flex-wrap gap-1.5 text-[12px]">
+                <span className="rounded-md bg-ok-soft px-1.5 py-0.5 font-semibold text-ok-ink">★ {p.rating}</span>
+                <span className="rounded-md bg-chip px-1.5 py-0.5">{p.eta_minutes} min</span>
+                <span className="rounded-md bg-chip px-1.5 py-0.5">{SPICE[p.spice_level] ?? "Spicy"}</span>
+                {i === 0 && <span className="rounded-md bg-accent-soft px-1.5 py-0.5 font-semibold text-accent-ink">Top rated</span>}
+                {i !== 0 && p.eta_minutes === best && <span className="rounded-md bg-accent-soft px-1.5 py-0.5 font-semibold text-accent-ink">Fastest</span>}
+              </span>
+              <span className="mt-auto flex items-center justify-between pt-1">
+                <span className="font-display text-lg font-bold">₹{p.price}</span>
+                <span className="rounded-full bg-accent px-3 py-1 text-[12.5px] font-bold text-white transition group-hover:scale-105">Add</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

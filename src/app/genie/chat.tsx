@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { currentPreviewId } from "@/lib/genie/turn";
-import { ChoicePicker, PlacedCard, PreviewCard, RichText, SafetyBadge, Spinner, ToolCard, toolOutput } from "./parts";
+import { ChoicePicker, PickCards, PlacedCard, PreviewCard, RichText, SafetyBadge, Spinner, ToolCard, toolOutput } from "./parts";
 import type { Choices } from "@/lib/genie/choices";
 import { SidePanel, type Cart, type Order, type Profile } from "./panel";
 import { SpeakToggle, VoiceButton, speak, useSpeakSetting } from "./voice";
@@ -345,6 +345,9 @@ export function GenieChat() {
                       <div key={p.toolCallId}>
                         <ToolCard part={p} />
                         {out && <SafetyBadge tool={p.toolName} data={out.data} refused={out.isError} />}
+                        {ok && p.toolName === "search_restaurants" && m.id === messages.at(-1)?.id && (
+                          <PickCards data={out.data} budget={profile?.budget} disabled={busy} onPick={send} />
+                        )}
                         {ok && p.toolName === "preview_order" && (
                           <PreviewCard
                             data={out.data}
