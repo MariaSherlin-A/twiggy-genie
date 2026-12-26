@@ -15,9 +15,13 @@ const DAY_DEFAULT_MS = 30 * 60_000;
 const MINUTE_DEFAULT_MS = 60_000;
 const MAX_COOLDOWN_MS = 6 * 60 * 60_000;
 
-/** How long to skip a model after this error; 0 if it is not a usage limit. */
+/** How long to skip a model after this error; 0 if it is not a usage limit or a lasting refusal. */
 export function cooldownMs(error: unknown): number {
   const m = error instanceof Error ? error.message : String(error ?? "");
+  // A refusal that won't clear by itself (no billing, a bad key): skip the model
+  // for the longest time. Live, Gemini answered every call with a 403 "free
+  // tier is not available for this project" before Groq got the call.
+  if (/permission.?denied|billing|free tier is not available|api key not valid|invalid api key|\b40[13]\b/i.test(m)) return MAX_COOLDOWN_MS;
   if (!/rate.?limit|too many requests|quota|\b429\b/i.test(m)) return 0;
   const wait = m.match(/try again in\s+((?:\d+(?:\.\d+)?\s*(?:ms|h|m|s)\s*)+)/i);
   if (wait) {

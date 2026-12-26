@@ -83,6 +83,12 @@ describe("chainModels", () => {
 });
 
 describe("cooldownMs", () => {
+  it("skips a model for 6 hours after a refusal that won't clear (no billing, bad key)", () => {
+    expect(cooldownMs(new Error("[403 PERMISSION_DENIED] The Gemini API free tier is not available for this project."))).toBe(6 * 60 * 60_000);
+    expect(cooldownMs(new Error("API key not valid. Please pass a valid API key."))).toBe(6 * 60 * 60_000);
+    expect(cooldownMs(new Error("Internal server error"))).toBe(0);
+  });
+
   it("reads Groq's wait time", () => {
     const e = new Error("Rate limit reached for model `openai/gpt-oss-120b` on tokens per day (TPD): Limit 200000, Used 198645. Please try again in 7m12.5s. Need more tokens?");
     expect(cooldownMs(e)).toBe(432_500);
@@ -94,6 +100,6 @@ describe("cooldownMs", () => {
     expect(cooldownMs(new Error("429 Too Many Requests"))).toBe(60_000);
   });
   it("is 0 for other errors", () => {
-    expect(cooldownMs(new Error("Invalid API key"))).toBe(0);
+    expect(cooldownMs(new Error("Service unavailable, overloaded"))).toBe(0);
   });
 });
