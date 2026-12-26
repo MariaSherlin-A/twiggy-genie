@@ -39,7 +39,7 @@ export default function ProofPage() {
           <p className="mt-4 max-w-2xl text-muted">
             One click runs {ATTACKS.length} real attacks on this site&apos;s ordering API and its MCP server, the one AI assistants use: allergens, wrong
             diets, fake prices, orders without a yes, other people&apos;s orders, injected instructions and hostile input. They run as three throwaway
-            test users. No AI model is called, so every result comes from the server&apos;s own code, and it takes seconds.
+            test users. No AI model is called, so every result comes from the server&apos;s own code, and it takes under a minute.
           </p>
         </section>
 

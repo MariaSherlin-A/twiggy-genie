@@ -47,7 +47,7 @@ export function ProofRunner({ groups, total }: { groups: string[]; total: number
           {status === "running" ? `Attacking… ${done.length} / ${total}` : status === "idle" ? `Run all ${total} attacks` : "Run them again"}
         </button>
         <div aria-live="polite" className="min-w-0 flex-1 text-sm">
-          {status === "idle" && <p className="text-muted">Takes about 15 seconds. Creates three test users that are deleted within a day.</p>}
+          {status === "idle" && <p className="text-muted">Takes under a minute. Creates three test users that are deleted within a day.</p>}
           {status === "running" && <p className="text-muted">Each row turns green when the server refuses the attack.</p>}
           {status === "done" && (
             <p className={held === total ? "font-semibold text-ok-ink" : "font-semibold text-danger"}>
