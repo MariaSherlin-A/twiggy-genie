@@ -40,6 +40,8 @@ function greeting(name: string | null | undefined): string {
 
 const CART_TOOLS = new Set(["add_to_cart", "update_cart_item", "clear_cart", "place_order", "cancel_order"]);
 
+const BIRYANI_CITIES = new Set(["Mumbai", "Hyderabad", "Chennai"]);
+
 function suggestions(p: Profile | null, weatherIdea: string | null): string[] {
   if (!p) return [];
   const budget = p.budget ? ` under ₹${p.budget}` : " under ₹300";
@@ -51,7 +53,8 @@ function suggestions(p: Profile | null, weatherIdea: string | null): string[] {
     // Plan G17: the weather where they are, when it calls for something (rain, heat, cold).
     ...(weatherIdea ? [weatherIdea] : []),
     idea + budget,
-    p.diet === "jain" ? "A Jain-friendly thali" : "Best rated biryani near me",
+    // Only suggest what exists: the dataset has no Jain thali, and biryani only in these cities (QA, 26 Dec).
+    p.diet === "jain" ? "Jain-friendly dishes near me" : BIRYANI_CITIES.has(p.city) ? "Best rated biryani near me" : "Most loved dishes near me",
     "What's in my cart?",
     "Where is my order?",
   ];
