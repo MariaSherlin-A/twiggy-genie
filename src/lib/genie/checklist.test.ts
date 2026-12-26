@@ -193,3 +193,38 @@ describe("planTurn: 'my usual' (plan G16, memory)", async () => {
     expect(planTurn({ ...base, text: "my usual", usual: { ...usual, can_reorder: false, why_not: "restaurant is closed" } }).note).toMatch(/restaurant is closed/);
   });
 });
+
+describe("parseEdit: phrased picks", () => {
+  it.each([
+    ["Go with your first suggestion.", 1],
+    ["I'll take the second option", 2],
+    ["the first one", 1],
+    ["pehla wala", 1],
+  ])("%s → option %s", (text, index) => {
+    expect(parseEdit(text)).toEqual({ type: "pick", index });
+  });
+});
+
+describe("planTurn: a pick resolved in code", () => {
+  it("names the dish, id and quantity, and says to preview", () => {
+    const plan = planTurn({
+      text: "the first one",
+      saidYes: false,
+      cart: [],
+      previewId: null,
+      askedLastTurn: false,
+      lastReplyHadOptions: true,
+      vocabulary: new Set<string>(),
+      resolvePick: () => ({ dish_id: "D2114", name: "Hyderabadi Chicken Biryani", restaurant: "Tiffin Express 76", price: 228 }),
+      quantity: 2,
+    });
+    expect(plan.mode).toBe("act");
+    expect(plan.note).toContain('dish_id "D2114" and quantity 2');
+    expect(plan.note).toContain("preview_order");
+  });
+
+  it("asks for a vague request with exactly one question mark", () => {
+    const plan = planTurn({ text: "something nice", saidYes: false, cart: [], previewId: null, askedLastTurn: false, vocabulary: new Set(["dosa"]) });
+    expect(plan.note).toContain("exactly one question mark");
+  });
+});

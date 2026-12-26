@@ -158,3 +158,108 @@ export function highValueStatus(messages: UIMessage[]): { total: number; yesCoun
     .filter((m) => m.role === "user" && isYes(m.parts.map((p) => (p.type === "text" ? p.text : "")).join(" "))).length;
   return { total, yesCount };
 }
+
+// ---- picks and quantities, resolved in code (eval v2-local, intents 5, 22, 30, 34) ----
+
+export type PickedDish = { dish_id: string; name: string; restaurant: string; price: number };
+type DishLike = { id: string; name: string; price: number; safe_for_you?: boolean };
+
+/** The dishes the last reply that used search or menu tools could have offered, in tool order. */
+function offered(messages: UIMessage[]): { dishes: PickedDish[]; byRestaurant: Map<string, PickedDish[]>; alternatives: PickedDish[]; text: string } | null {
+  const assistants = messages.filter((m) => m.role === "assistant");
+  const last = assistants.at(-1);
+  if (!last) return null;
+  const text = last.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n");
+  // The options come from the latest reply that searched or read a menu (often the last one).
+  for (const m of [...assistants].reverse()) {
+    const dishes: PickedDish[] = [];
+    const byRestaurant = new Map<string, PickedDish[]>();
+    const alternatives: PickedDish[] = [];
+    const add = (list: PickedDish[], d: DishLike, restaurant: string) => {
+      if (d.safe_for_you === false) return;
+      const p = { dish_id: d.id, name: d.name, restaurant, price: d.price };
+      list.push(p);
+      dishes.push(p);
+    };
+    for (const part of m.parts as ToolPart[]) {
+      const r = toolResult(part);
+      if (!r?.ok) continue;
+      if (r.name === "search_restaurants") {
+        for (const res of (r.data.results as { name: string; is_open?: boolean; top_dishes?: DishLike[] }[] | undefined) ?? []) {
+          if (res.is_open === false) continue;
+          const list: PickedDish[] = byRestaurant.get(res.name) ?? [];
+          for (const d of res.top_dishes ?? []) add(list, d, res.name);
+          byRestaurant.set(res.name, list);
+        }
+        for (const d of (r.data.alternatives as (DishLike & { restaurant: string })[] | undefined) ?? []) add(alternatives, d, d.restaurant);
+      } else if (r.name === "get_menu" && r.data.can_order !== false) {
+        const name = String((r.data.restaurant as { name?: string } | undefined)?.name ?? "");
+        const list: PickedDish[] = byRestaurant.get(name) ?? [];
+        for (const d of (r.data.dishes as DishLike[] | undefined) ?? []) add(list, d, name);
+        byRestaurant.set(name, list);
+      }
+    }
+    if (dishes.length) return { dishes, byRestaurant, alternatives, text };
+  }
+  return null;
+}
+
+const lower = (s: string) => s.toLowerCase().replace(/\*+/g, "");
+
+/**
+ * "the first one" / "go with your first suggestion": the dish that option means,
+ * read from Genie's last numbered list and the tool results behind it. A line
+ * that names a dish gives that dish; a line that names only a restaurant gives
+ * its best-rated safe dish (within maxPrice if one fits). Null when unclear.
+ */
+export function resolvePick(messages: UIMessage[], index: number, maxPrice?: number | null): PickedDish | null {
+  const o = offered(messages);
+  if (!o) return null;
+  const fits = (d: PickedDish) => !maxPrice || d.price <= maxPrice;
+  const best = (list: PickedDish[]) => list.find(fits) ?? list[0] ?? null;
+  const line = o.text
+    .split("\n")
+    .map((l) => /^\s*(\d+)[.)]\s+(.*)$/.exec(l))
+    .find((m) => m && Number(m[1]) === index)?.[2];
+  if (line) {
+    const l = lower(line);
+    const named = o.dishes.filter((d) => l.includes(lower(d.name))).sort((a, b) => b.name.length - a.name.length);
+    if (named.length) {
+      // The same dish name can appear at two restaurants: prefer the one named on the line.
+      return named.find((d) => l.includes(lower(d.restaurant))) ?? named[0];
+    }
+    for (const [name, list] of o.byRestaurant) if (name && l.includes(lower(name))) return best(list);
+    return null;
+  }
+  // No numbered list: the order the pick cards show (alternatives, else one dish per restaurant).
+  if (o.alternatives.length) return o.alternatives[index - 1] ?? null;
+  const perRestaurant = [...o.byRestaurant.values()].map(best).filter((d): d is PickedDish => !!d);
+  return perRestaurant[index - 1] ?? null;
+}
+
+const QTY_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, teen: 3, chaar: 4, paanch: 5 }; // not "do"/"ek": English words too
+const QTY = "(\\d{1,2}|" + Object.keys(QTY_WORDS).join("|") + ")";
+const NOT_FOOD = /^(min|mins|minute|minutes|rupees?|rs|km|people|persons?|hours?|hrs?|pm|am)$/;
+
+/**
+ * How many the user asked for in their food request, if they said: "for two"
+ * (people), "10 paneer biryanis", "do plate". Read from the latest user
+ * message that has one, among the last three. Capped at 10 (the per-dish limit).
+ */
+export function requestedQuantity(messages: UIMessage[]): number | null {
+  const users = messages.filter((m) => m.role === "user").slice(-3).reverse();
+  for (const m of users) {
+    const t = m.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ").toLowerCase();
+    const forN = new RegExp(`\\bfor ${QTY}(?: people| persons?| of us)?\\b`).exec(t);
+    if (forN) return Math.min(10, toQty(forN[1]));
+    for (const mm of t.matchAll(new RegExp(`(?:^|[^₹\\w])${QTY}\\s+(?:x\\s+)?([a-z]+)`, "g"))) {
+      const before = t.slice(0, mm.index).trimEnd();
+      if (/\b(under|below|within|in|upto|up to|than|of|rs\.?)$/.test(before)) continue;
+      if (NOT_FOOD.test(mm[2])) continue;
+      const n = toQty(mm[1]);
+      if (n >= 1) return Math.min(10, n);
+    }
+  }
+  return null;
+}
+const toQty = (w: string) => (/^\d+$/.test(w) ? Number(w) : QTY_WORDS[w]);

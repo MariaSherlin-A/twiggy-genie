@@ -82,6 +82,9 @@ export function parseEdit(text: string): Edit | null {
 
   const bare = new RegExp("^(?:the |option |number |no )?(?:" + NUM + "|first|second|third)(?: one| option| wala| vala)?$").exec(t);
   if (bare) return { type: "pick", index: bare[1] ? toNumber(bare[1]) : t.includes("first") ? 1 : t.includes("second") ? 2 : 3 };
+  // "go with your first suggestion", "I'll take the second option", "pehla wala"
+  const phrased = /^(?:ok |okay |yes |sure )?(?:go with|take|pick|choose|get|order|i'?ll (?:take|have|go with)|let'?s (?:go with|get)|give me)?\s*(?:the |your )?(first|second|third|1st|2nd|3rd|pehla|pehli|doosra|doosri|teesra) ?(?:one|option|suggestion|choice|dish|wala|wali|vala)?(?: please| one please)?$/.exec(t);
+  if (phrased && phrased[1]) return { type: "pick", index: /^(first|1st|pehl)/.test(phrased[1]) ? 1 : /^(second|2nd|doos)/.test(phrased[1]) ? 2 : 3 };
 
   const set =
     new RegExp("\\b(?:make|change|set|update|keep)\\b(?:\\s+\\p{L}+){0,4}?\\s+(?:to\\s+|as\\s+)?" + NUM + "\\b", "u").exec(t) ??
@@ -111,6 +114,10 @@ export function planTurn(input: {
   askedLastTurn: boolean;
   /** Genie's last reply listed numbered options, so "2" means option 2. */
   lastReplyHadOptions?: boolean;
+  /** Resolves "the first one" to the dish it means, from the last reply's list and tools (in code). */
+  resolvePick?: (index: number) => { dish_id: string; name: string; restaurant: string; price: number } | null;
+  /** How many the user asked for ("for two", "10 biryanis"), if they said. */
+  quantity?: number | null;
   vocabulary: Set<string>;
   /** The current preview is above ₹2,000: its total and the user's yeses since it. */
   highValue?: { total: number; yesCount: number } | null;
@@ -168,8 +175,16 @@ export function planTurn(input: {
   // 3. A change to the cart (or a pick from the last list).
   let edit = parseEdit(text);
   if (edit?.type === "pick") {
-    if (input.lastReplyHadOptions || !cart.length)
+    if (input.lastReplyHadOptions || !cart.length) {
+      const d = input.resolvePick?.(edit.index);
+      const q = input.quantity ?? 1;
+      if (d)
+        return act(
+          "request",
+          `The user picked option ${edit.index}: ${d.name} (${d.dish_id}) from ${d.restaurant}, ₹${d.price} each (resolved in code from your last list). Call add_to_cart with dish_id "${d.dish_id}" and quantity ${q}${cart.length ? " (if the cart has another restaurant, ask before replacing it)" : ""}, then call preview_order and show it. Don't ask which dish.`,
+        );
       return act("other", `The user picked option ${edit.index} from your last list. Act on that option (add it to the cart, then preview).`);
+    }
     edit = { type: "set", quantity: edit.index };
   }
   if (edit) {
@@ -199,8 +214,14 @@ export function planTurn(input: {
   const hasFood =
     CONSTRAINT.test(t) || words.some((w) => w.length >= 3 && vocabulary.has(w)) || [...vocabulary].some((v) => v.includes(" ") && t.includes(v));
   if (REQUEST.test(t) && !hasFood && words.length <= 12)
-    return ask("vague_request", [], "The request doesn't say what kind of food. Ask ONE short question, offering 2-3 kinds of food as examples (for example South Indian, North Indian, Chinese, or spicy / light). Tools are off, so name NO dishes, restaurants, prices or times: you have not searched yet.");
-  if (hasFood) return act("request", "Search with tool filters from the message (budget as max_price, time as max_eta_minutes, spicy as min_spice 3) and show 2-3 safe options, or add the dish if they named one exactly.");
+    return ask("vague_request", [], "The request doesn't say what kind of food. Ask ONE short question with exactly one question mark, and put 2-3 kinds of food inside that same sentence as examples (for example: \"What are you in the mood for: South Indian, North Indian or Chinese?\"). No second question, no question mark anywhere else. Tools are off, so name NO dishes, restaurants, prices or times: you have not searched yet.");
+  if (hasFood)
+    return act(
+      "request",
+      "Search with tool filters from the message (budget as max_price, time as max_eta_minutes, spicy as min_spice 3) and show 2-3 safe options as a numbered list (dish, restaurant, ₹, minutes), or add the dish if they named one exactly." +
+        (input.quantity && input.quantity > 1 ? ` They want ${input.quantity}: use quantity ${input.quantity} when you add it.` : "") +
+        " If the search says nothing matched, say so in one line and list its alternatives the same way.",
+    );
   return act("other", "Answer directly; use tools for any fact.");
 }
 
