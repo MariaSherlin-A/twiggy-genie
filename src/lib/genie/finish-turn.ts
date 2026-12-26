@@ -40,7 +40,16 @@ export function alternativesText(alts: Alt[]): string {
   return `These fit your profile and I can order them instead:\n${lines.join("\n")}\nWant one of these? Say the number.`;
 }
 
-export function finishTurn<C extends Chunk>(stream: ReadableStream<C>, preview: () => Promise<unknown>): ReadableStream<C> {
+/**
+ * `pick`: a choice the checklist resolved in code ("the first one" → a dish id
+ * and quantity). If the turn ends with the cart unchanged, the server adds it
+ * itself (the add goes through the same rules) and then previews.
+ */
+export function finishTurn<C extends Chunk>(
+  stream: ReadableStream<C>,
+  preview: () => Promise<unknown>,
+  pick?: { input: { dish_id: string; quantity: number }; add: () => Promise<unknown> },
+): ReadableStream<C> {
   const names = new Map<string, string>();
   let cartPending = false;
   let changedCart = false;
@@ -62,6 +71,19 @@ export function finishTurn<C extends Chunk>(stream: ReadableStream<C>, preview: 
         }
         if (chunk.type === "finish") {
           const extra: Chunk[] = [];
+          if (pick && !changedCart) {
+            const id = "genie-auto-add";
+            const output = await pick.add().catch(() => null);
+            if (output && parse(output).ok) {
+              extra.push(
+                { type: "start-step" },
+                { type: "tool-input-available", toolCallId: id, toolName: "add_to_cart", input: pick.input, dynamic: true },
+                { type: "tool-output-available", toolCallId: id, output, dynamic: true },
+                { type: "finish-step" },
+              );
+              cartPending = changedCart = true;
+            }
+          }
           if (cartPending) {
             const id = "genie-auto-preview";
             const output = await preview().catch(() => null);

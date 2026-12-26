@@ -9,10 +9,10 @@ const tool = (id: string, name: string, data: Record<string, unknown>, isError =
 ];
 const text = (t: string): C[] => [{ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: t }, { type: "text-end", id: "t" }];
 
-async function run(chunks: C[], preview = async () => out({ confirmation_id: "CNF-1", total: 456 })) {
+async function run(chunks: C[], preview = async () => out({ confirmation_id: "CNF-1", total: 456 }), pick?: Parameters<typeof finishTurn>[2]) {
   const s = new ReadableStream<C>({ start(c) { for (const x of chunks) c.enqueue(x); c.close(); } });
   const res: C[] = [];
-  for await (const c of finishTurn(s, preview) as unknown as AsyncIterable<C>) res.push(c);
+  for await (const c of finishTurn(s, preview, pick) as unknown as AsyncIterable<C>) res.push(c);
   return res;
 }
 const said = (cs: C[]) => cs.filter((c) => c.type === "text-delta").map((c) => c.delta).join("");
@@ -48,5 +48,25 @@ describe("finishTurn", () => {
     const alternatives = [{ id: "D1", name: "Fruit Custard", restaurant: "Desi Cafe 55", price: 100 }];
     const res = await run([...tool("s", "search_restaurants", { nothing_matched: true, alternatives }), ...text("Try Fruit Custard instead?"), { type: "finish" }]);
     expect(said(res)).not.toContain("These fit your profile");
+  });
+
+  it("adds a pick resolved in code when the model only asked a question, then previews", async () => {
+    const pick = { input: { dish_id: "D9", quantity: 2 }, add: async () => out({ cart: { total: 184 } }) };
+    const res = await run([...text("How many would you like?"), { type: "finish" }], undefined, pick);
+    expect(res.find((c) => c.toolCallId === "genie-auto-add")?.input).toEqual({ dish_id: "D9", quantity: 2 });
+    expect(res.some((c) => c.toolCallId === "genie-auto-preview")).toBe(true);
+  });
+
+  it("doesn't add the pick again when the model already changed the cart", async () => {
+    let added = 0;
+    const pick = { input: { dish_id: "D9", quantity: 2 }, add: async () => (added++, out({})) };
+    await run([...tool("a", "add_to_cart", {}), ...tool("b", "preview_order", { confirmation_id: "X" }), { type: "finish" }], undefined, pick);
+    expect(added).toBe(0);
+  });
+
+  it("previews nothing when the code add is refused (diet, limit)", async () => {
+    const pick = { input: { dish_id: "D9", quantity: 2 }, add: async () => out({ code: "diet_conflict" }, true) };
+    const res = await run([...text("Which one?"), { type: "finish" }], undefined, pick);
+    expect(res.some((c) => c.toolCallId === "genie-auto-preview")).toBe(false);
   });
 });

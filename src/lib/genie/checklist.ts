@@ -15,7 +15,7 @@ export type OrderStep = "browsing" | "cart" | "previewed" | "placed";
 export type Plan =
   | { mode: "ask"; reason: "vague_request" | "nothing_to_change" | "which_item" | "reconfirm_total"; options: string[]; note: string }
   | { mode: "act"; kind: "confirm"; confirmationId: string; note: string }
-  | { mode: "act"; kind: "nothing_to_confirm" | "edit" | "swap" | "request" | "other"; note: string };
+  | { mode: "act"; kind: "nothing_to_confirm" | "edit" | "swap" | "request" | "other"; note: string; pick?: { dish_id: string; quantity: number } };
 
 const NUMBER_WORDS: Record<string, number> = {
   one: 1, ek: 1, single: 1, two: 2, do: 2, three: 3, teen: 3, four: 4, char: 4, chaar: 4,
@@ -179,10 +179,14 @@ export function planTurn(input: {
       const d = input.resolvePick?.(edit.index);
       const q = input.quantity ?? 1;
       if (d)
-        return act(
-          "request",
-          `The user picked option ${edit.index}: ${d.name} (${d.dish_id}) from ${d.restaurant}, ₹${d.price} each (resolved in code from your last list). Call add_to_cart with dish_id "${d.dish_id}" and quantity ${q}${cart.length ? " (if the cart has another restaurant, ask before replacing it)" : ""}, then call preview_order and show it. Don't ask which dish.`,
-        );
+        return {
+          mode: "act" as const,
+          kind: "request" as const,
+          note: (
+            `The user picked option ${edit.index}: ${d.name} (${d.dish_id}) from ${d.restaurant}, ₹${d.price} each (resolved in code from your last list). Call add_to_cart with dish_id "${d.dish_id}" and quantity ${q}${cart.length ? " (if the cart has another restaurant, ask before replacing it)" : ""}, then call preview_order and show it. Don't ask which dish or how many.`
+          ),
+          pick: { dish_id: d.dish_id, quantity: q },
+        };
       return act("other", `The user picked option ${edit.index} from your last list. Act on that option (add it to the cart, then preview).`);
     }
     edit = { type: "set", quantity: edit.index };

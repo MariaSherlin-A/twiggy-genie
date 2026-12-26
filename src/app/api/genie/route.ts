@@ -28,7 +28,7 @@ import {
   highValueStatus,
 } from "@/lib/genie/turn";
 import { catalogue } from "@/lib/commerce/catalogue";
-import { viewCart } from "@/lib/commerce/cart";
+import { addToCart, viewCart } from "@/lib/commerce/cart";
 import { previewOrder, usualOrder } from "@/lib/commerce/orders";
 import { refusalJSON, type CommerceErrorCode } from "@/lib/commerce/errors";
 import { jsonError } from "@/lib/http";
@@ -281,7 +281,22 @@ export async function POST(req: Request) {
       },
     });
     // finishTurn: a cart change ends with a real preview, and unmatched searches list their safe alternatives (in code).
-    const finished = plan.mode === "act" && plan.kind !== "confirm" ? finishTurn(ui, () => runTool(() => previewOrder(user))) : ui;
+    const pick = plan.mode === "act" && plan.kind !== "confirm" ? plan.pick : undefined;
+    const finished =
+      plan.mode === "act" && plan.kind !== "confirm"
+        ? finishTurn(
+            ui,
+            () => runTool(() => previewOrder(user)),
+            pick && {
+              input: pick,
+              // Same rules as the model's own add: the user's chat limit, then the tool's diet/allergen/city checks.
+              add: async () => {
+                if (limit !== null && (await overLimit(user, limit, "add_to_cart", pick))) return null;
+                return runTool(() => addToCart(user, pick));
+              },
+            },
+          )
+        : ui;
     return createUIMessageStreamResponse({ stream: ensureReply(finished) });
   } catch (e) {
     await close();
