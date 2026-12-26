@@ -55,6 +55,9 @@ export default function Home() {
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 md:px-8">
         <Wordmark />
         <nav className="flex items-center gap-2 text-sm">
+          <Link href="/proof" className="flex min-h-11 items-center rounded-full px-4 font-semibold text-muted hover:text-ink">
+            Try to break it
+          </Link>
           <Link href="/connect" className="hidden min-h-11 items-center rounded-full px-4 font-semibold text-muted hover:text-ink sm:flex">
             For AI assistants
           </Link>
@@ -141,9 +144,9 @@ export default function Home() {
           </ul>
           <p className="text-[13px] text-muted">
             Measured, not claimed: every dataset intent is run end to end and graded by code.{" "}
-            <a href="https://github.com/MariaSherlin-A/twiggy-genie#report-card-evals" className="inline-block py-2 font-semibold text-accent-ink underline-offset-2 hover:underline">
-              See the report card
-            </a>
+            <Link href="/proof" className="inline-block py-2 font-semibold text-accent-ink underline-offset-2 hover:underline">
+              Try to break it, and see the report card
+            </Link>
           </p>
         </section>
 
