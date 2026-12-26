@@ -252,14 +252,15 @@ export async function POST(req: Request) {
       },
       // Passing the tools makes earlier turns' results compact too.
       messages: await convertToModelMessages(messages, { ignoreIncompleteToolCalls: true, tools }),
-      tools,
-      // "ask" → no tools: the reply can only be the one question.
+      // "ask" → no tools sent at all: the reply can only be the one question.
+      // (toolChoice "none" is ignored by Ollama, and a tool call then ended the
+      // turn with AI_ToolChoiceViolationError and an empty reply.)
       // "confirm" → only what placing and tracking need.
       ...(plan.mode === "ask"
-        ? { toolChoice: "none" as const }
+        ? {}
         : plan.kind === "confirm"
-          ? { activeTools: ["place_order", "view_cart", "track_order"] }
-          : {}),
+          ? { tools, activeTools: ["place_order", "view_cart", "track_order"] }
+          : { tools }),
       stopWhen: stepCountIs(plan.mode === "ask" ? 1 : MAX_STEPS),
       // A cart change should end with a fresh preview. Once the cart has changed
       // with no preview since, each later step carries a reminder. All tools stay
