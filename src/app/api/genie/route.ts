@@ -6,6 +6,7 @@ import { createMCPClient } from "@ai-sdk/mcp";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { convertToModelMessages, createUIMessageStreamResponse, stepCountIs, streamText, type ToolSet, type UIMessage } from "ai";
 import { ensureReply } from "@/lib/genie/ensure-reply";
+import { finishTurn } from "@/lib/genie/finish-turn";
 import { askChoices } from "@/lib/genie/choices";
 import { currentUser } from "@/lib/auth";
 import type { User } from "@/lib/users";
@@ -21,15 +22,17 @@ import {
   lastReplyHadOptions,
   lastUserText,
   placedSinceLastPreview,
+  requestedQuantity,
+  resolvePick,
   spendLimit,
   highValueStatus,
 } from "@/lib/genie/turn";
 import { catalogue } from "@/lib/commerce/catalogue";
 import { viewCart } from "@/lib/commerce/cart";
-import { usualOrder } from "@/lib/commerce/orders";
+import { previewOrder, usualOrder } from "@/lib/commerce/orders";
 import { refusalJSON, type CommerceErrorCode } from "@/lib/commerce/errors";
 import { jsonError } from "@/lib/http";
-import { buildMcpServer } from "@/lib/mcp/server";
+import { buildMcpServer, run as runTool } from "@/lib/mcp/server";
 import { clientIp, limited } from "@/lib/ratelimit";
 
 export const maxDuration = 60;
@@ -190,6 +193,8 @@ export async function POST(req: Request) {
       vocabulary: await foodVocabulary(),
       highValue,
       usual,
+      resolvePick: (i) => resolvePick(messages, i, limit ?? user.budget),
+      quantity: requestedQuantity(messages),
     });
     const step = orderStep(cart.items, previewId, placedSinceLastPreview(messages));
     // Picker under Genie's question (cuisines open in the city, cart items, yes/no), built in code.
@@ -275,7 +280,9 @@ export async function POST(req: Request) {
         return "Genie ran into a problem talking to the AI model. Please try again.";
       },
     });
-    return createUIMessageStreamResponse({ stream: ensureReply(ui) });
+    // finishTurn: a cart change ends with a real preview, and unmatched searches list their safe alternatives (in code).
+    const finished = plan.mode === "act" && plan.kind !== "confirm" ? finishTurn(ui, () => runTool(() => previewOrder(user))) : ui;
+    return createUIMessageStreamResponse({ stream: ensureReply(finished) });
   } catch (e) {
     await close();
     throw e;

@@ -27,7 +27,8 @@ function ok(data: unknown): CallToolResult {
 }
 
 /** Guardrail refusals become tool errors the model can read and explain. */
-async function run(fn: () => Promise<unknown>): Promise<CallToolResult> {
+/** A commerce call as an MCP tool result (also used by Genie's route to preview in code). */
+export async function run(fn: () => Promise<unknown>): Promise<CallToolResult> {
   try {
     return ok(await fn());
   } catch (e) {
