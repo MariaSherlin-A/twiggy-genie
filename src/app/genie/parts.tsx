@@ -190,7 +190,15 @@ const LIVE_LABEL: Record<string, string> = { placed: "Placed", preparing: "Prepa
  * The placed order, tracked live in the chat (plan G16). `live` is the latest
  * status pushed over Server-Sent Events for this order, if any.
  */
-export function PlacedCard({ data, live }: { data: Record<string, unknown>; live?: { status: string; minutes_remaining: number } | null }) {
+export function PlacedCard({
+  data,
+  live,
+  speed,
+}: {
+  data: Record<string, unknown>;
+  live?: { status: string; minutes_remaining: number } | null;
+  speed?: { seconds: number; messages: number };
+}) {
   const status = live?.status ?? "placed";
   const reached = LIVE_STEPS.indexOf(status as (typeof LIVE_STEPS)[number]);
   const done = status === "delivered";
@@ -232,8 +240,21 @@ export function PlacedCard({ data, live }: { data: Record<string, unknown>; live
           ))}
         </ol>
       )}
+      {speed && !cancelled && (
+        <p className="mt-3 flex w-fit animate-pop items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-[12.5px] font-semibold text-accent-ink">
+          <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden><path d="M9 1L3 9h4l-1 6 6-8H8z" fill="currentColor" /></svg>
+          Hungry to ordered in {formatDuration(speed.seconds)} · {speed.messages} message{speed.messages === 1 ? "" : "s"}
+        </p>
+      )}
     </section>
   );
+}
+
+export function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds} s`;
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return s ? `${m} min ${s} s` : `${m} min`;
 }
 
 // ---- text ---------------------------------------------------------------

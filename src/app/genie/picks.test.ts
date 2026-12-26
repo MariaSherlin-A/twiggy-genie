@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { picksFrom } from "./parts";
+import { formatDuration, picksFrom } from "./parts";
 
 const dish = (id: string, extra = {}) => ({ id, name: `Dish ${id}`, price: 200, veg_type: "veg", spice_level: 2, rating: 4.2, eta_minutes: 30, ...extra });
 
@@ -32,5 +32,13 @@ describe("picksFrom", () => {
   it("shows nothing when the search found nothing", () => {
     expect(picksFrom({ results: [] })).toEqual([]);
     expect(picksFrom({})).toEqual([]);
+  });
+});
+
+describe("formatDuration", () => {
+  it("reads naturally", () => {
+    expect(formatDuration(42)).toBe("42 s");
+    expect(formatDuration(60)).toBe("1 min");
+    expect(formatDuration(95)).toBe("1 min 35 s");
   });
 });

@@ -80,6 +80,9 @@ async function loadPanel(): Promise<{ cart: Cart | null; order: Order | null }> 
   return { cart: c.ok ? await c.json() : null, order: o.ok ? await o.json() : null };
 }
 
+/** Wall-clock time, only read in event handlers and callbacks, never while rendering. */
+const clock = () => Date.now();
+
 export function GenieChat() {
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -92,9 +95,24 @@ export function GenieChat() {
   const [reload, setReload] = useState(0); // bumps to re-fetch profile + panel
   const [tick, setTick] = useState(0); // bumps to re-poll the order status
   const endRef = useRef<HTMLDivElement>(null);
+  // "From hungry to ordered": when this chat's first message went out, and per placed order the time and messages it took.
+  const startedAt = useRef<number | null>(null);
+  const [speed, setSpeed] = useState<Record<string, { seconds: number; messages: number }>>({});
 
   const { messages, sendMessage, status, stop, error, regenerate, clearError, setMessages } = useChat({
     transport: new DefaultChatTransport({ api: "/api/genie" }),
+    onFinish: ({ message, messages: all }) => {
+      if (startedAt.current === null) return;
+      for (const p of message.parts) {
+        if (p.type !== "dynamic-tool" || p.toolName !== "place_order" || p.state !== "output-available") continue;
+        const out = toolOutput(p.output);
+        if (out.isError || typeof out.data.order_id !== "string") continue;
+        const id = out.data.order_id;
+        const seconds = Math.round((clock() - startedAt.current) / 1000);
+        const sent = all.filter((m) => m.role === "user").length;
+        setSpeed((s) => (s[id] ? s : { ...s, [id]: { seconds, messages: sent } }));
+      }
+    },
   });
   const busy = status === "submitted" || status === "streaming";
 
@@ -199,6 +217,7 @@ export function GenieChat() {
   function send(text: string) {
     if (!text.trim() || busy) return;
     if (error) clearError();
+    if (messages.length === 0) startedAt.current = clock();
     void sendMessage({ text: text.trim() });
     setInput("");
   }
@@ -363,7 +382,7 @@ export function GenieChat() {
                           />
                         )}
                         {ok && p.toolName === "place_order" && (
-                          <PlacedCard data={out.data} live={order && order.order_id === out.data.order_id ? order : null} />
+                          <PlacedCard data={out.data} speed={speed[String(out.data.order_id)]} live={order && order.order_id === out.data.order_id ? order : null} />
                         )}
                       </div>
                     );
