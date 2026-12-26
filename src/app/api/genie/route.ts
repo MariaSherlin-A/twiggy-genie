@@ -99,7 +99,16 @@ async function overLimit(user: User, limit: number, name: string, input: unknown
 
 function guardTools(
   tools: ToolSet,
-  gate: { previewId: string | null; userSaidYes: boolean; user: User; limit: number | null; highValue: { total: number; yesCount: number } | null; said: Set<number> },
+  gate: {
+    previewId: string | null;
+    userSaidYes: boolean;
+    user: User;
+    limit: number | null;
+    highValue: { total: number; yesCount: number } | null;
+    said: Set<number>;
+    /** Set once the turn is planned: the dish the user picked from a list, and how many they asked for. */
+    pick?: { dish_id: string; quantity: number };
+  },
 ): ToolSet {
   let previewedThisTurn = false;
   let calls = 0;
@@ -135,6 +144,14 @@ function guardTools(
             if (dropped.length) {
               console.warn("genie: dropped filters the user never stated:", dropped.join(", "));
               input = clean;
+            }
+          }
+          // A pick from a list adds as many as the user asked for, not the model's guess (eval v4, intent 5).
+          if (name === "add_to_cart" && gate.pick && input && typeof input === "object") {
+            const q = (input as { quantity?: unknown }).quantity;
+            if (q !== gate.pick.quantity) {
+              console.warn(`genie: add_to_cart quantity ${String(q ?? 1)} set to the ${gate.pick.quantity} the user asked for`);
+              input = { ...(input as object), quantity: gate.pick.quantity };
             }
           }
           if (gate.limit !== null) {
@@ -188,7 +205,8 @@ export async function POST(req: Request) {
     const saidYes = isYes(text);
     const limit = spendLimit(messages);
     const highValue = previewId ? highValueStatus(messages) : null;
-    const tools = guardTools(await mcp.tools(), { previewId, userSaidYes: saidYes, user, limit, highValue, said: userNumbers(messages) });
+    const gate: Parameters<typeof guardTools>[1] = { previewId, userSaidYes: saidYes, user, limit, highValue, said: userNumbers(messages) };
+    const tools = guardTools(await mcp.tools(), gate);
     const [cart, usual] = await Promise.all([viewCart(user), usualOrder(user)]); // rule 6.3: the live cart, every turn; G16: memory
     const askedLastTurn = askedClarifyingLastTurn(messages);
 
@@ -206,6 +224,7 @@ export async function POST(req: Request) {
       resolvePick: (i) => resolvePick(messages, i, limit ?? user.budget),
       quantity: requestedQuantity(messages),
     });
+    if (plan.mode === "act" && plan.kind !== "confirm" && plan.pick) gate.pick = plan.pick;
     const step = orderStep(cart.items, previewId, placedSinceLastPreview(messages));
     // Picker under Genie's question (cuisines open in the city, cart items, yes/no), built in code.
     const choices = askChoices(plan, (await catalogue()).restaurants.values(), user.city);
