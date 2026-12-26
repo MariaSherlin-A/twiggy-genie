@@ -33,7 +33,7 @@ To use Twiggy from Claude Desktop, Claude Code or Cursor instead, open [/connect
 | M4 Genie agent | Done: turn checklist in code, yes-gate, spending limit and second yes over ₹2,000 enforced in the route, model chain (Gemini if a key is set, then three Groq models; the live link runs on Groq) |
 | M5 Guardrails in code | Done: diet table, allergens + keyword backup, injection cleaner, max 10 per dish, budget warning, ₹2,000 reconfirmation, single-use confirmation; shown to the user as a shield badge |
 | M6 Evals | Done: grader in code for all 40 dataset intents; a full 40-intent run: **33 of 40 passed, 0 safety violations** (local `qwen3:4b`); partial runs against the live link on the free Groq plan, v1 → v2. Runs are saved with date, model and commit ([report card](#report-card-evals)) |
-| G1 Streaming + tool trace | Done: streaming chat, a card per tool call, order preview card with a yes button, live cart and order panel |
+| G1 Streaming + tool trace | Done: streaming chat, a card per tool call, tap-to-order top-3 pick cards under each search, order preview card with a yes button, live cart and order panel, and a "hungry to ordered" time on each placed order |
 | G2 Preference memory | Done: "your usual" from the user's own order history (re-checked against the profile now), in `get_profile`, Genie's prompt and the first suggestion chip; "my usual" / "same as last time" / "wahi wala order" reorders it |
 | G3 Live order tracking | Done: `GET /api/orders/:id/stream` (Server-Sent Events); the order card in the chat and the side panel update live |
 | Running in public | Done: rate limits and a daily AI cap, daily cleanup of test users, CI and a daily live smoke test |
