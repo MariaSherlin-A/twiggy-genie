@@ -7,7 +7,7 @@ const sora = Sora({ variable: "--font-sora", subsets: ["latin"], weight: ["600",
 const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400", "500"] });
 
 export const metadata: Metadata = {
-  title: "Twiggy Genie",
+  title: { default: "Twiggy Genie", template: "%s · Twiggy Genie" },
   description: "Order food from any AI assistant over MCP, with allergen, diet and budget guardrails.",
 };
 

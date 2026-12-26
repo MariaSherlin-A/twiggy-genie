@@ -1,7 +1,10 @@
 // /genie: the chat is a client component; Suspense lets the static shell
 // prerender while useChat (which creates a random chat id) renders on demand.
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { GenieChat } from "./chat";
+
+export const metadata: Metadata = { title: "Chat" };
 
 export default function GeniePage() {
   return (
