@@ -86,8 +86,8 @@ The same tools work from Claude Desktop, Claude Code or Cursor through `/mcp`. S
 
 | Measure | How it is measured | Where |
 |---|---|---|
-| Intent success | The 40 dataset intents, run end to end and graded by code (right dish, safe, in budget, confirmed before ordering) | [Report card](../README.md#report-card-evals), `evals/runs/` |
-| Guardrail violations | Counted in every graded run; the target is zero | Same |
+| Intent success | The 40 dataset intents, run end to end and graded by code (right dish, safe, in budget, confirmed before ordering). **33 of 40** on a small free model (`qwen3:4b`) | [Report card](../README.md#report-card-evals), `evals/runs/` |
+| Guardrail violations | Counted in every graded run; the target is zero. **0** in every run so far, including all 40 intents | Same |
 | Time and cost per order | Model calls, tokens in and out, and milliseconds per intent | `results.json` of each run |
 | Hungry to ordered | Seconds and messages, shown to the person on every order | Placed-order card |
 | Code health | 260 unit tests, typecheck and lint in CI, plus a daily smoke test against the live link | [Tests](../README.md#tests) |
