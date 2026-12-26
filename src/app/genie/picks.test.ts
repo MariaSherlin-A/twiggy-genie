@@ -23,6 +23,17 @@ describe("picksFrom", () => {
     expect(picksFrom(data).map((p) => p.id)).toEqual(["7"]);
   });
 
+  it("offers the over-limit options, marked, when nothing safe fits the limit", () => {
+    const over = [1, 2, 3, 4].map((n) => dish(`O${n}`, { restaurant: "R", price: 150 + n * 10, over_limit_by: n * 10, same_kind: false }));
+    const data = { nothing_matched: true, results: [], alternatives: [], over_limit_options: over };
+    expect(picksFrom(data, 150).map((p) => [p.id, p.over_limit_by])).toEqual([["O1", 10], ["O2", 20], ["O3", 30]]);
+  });
+
+  it("prefers alternatives under the limit over the over-limit options", () => {
+    const data = { nothing_matched: true, alternatives: [dish("A", { restaurant: "R" })], over_limit_options: [dish("O", { restaurant: "R", over_limit_by: 5 })] };
+    expect(picksFrom(data).map((p) => p.id)).toEqual(["A"]);
+  });
+
   it("prefers dishes within the budget", () => {
     const data = { results: [{ name: "A", top_dishes: [dish("1", { price: 409 }), dish("2", { price: 250 })] }, { name: "B", top_dishes: [dish("3", { price: 500 })] }] };
     expect(picksFrom(data, 300).map((p) => p.id)).toEqual(["2", "3"]);

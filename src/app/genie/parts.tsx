@@ -379,13 +379,19 @@ export function ChoicePicker({ choices, disabled, onPick }: { choices: Choices; 
 
 // ---- pick cards ---------------------------------------------------------
 
-type PickDish = { id: string; name: string; price: number; veg_type: string; spice_level: number; rating: number; eta_minutes: number; restaurant: string };
+type PickDish = { id: string; name: string; price: number; veg_type: string; spice_level: number; rating: number; eta_minutes: number; restaurant: string; over_limit_by?: number };
 
 /** Up to 3 best safe dishes from a search: the results' top dishes, or the alternatives when nothing matched. */
 export function picksFrom(data: Record<string, unknown>, budget?: number | null): PickDish[] {
   const fits = (d: { price: number }) => !budget || d.price <= budget;
   const alts = (data.alternatives as (Omit<PickDish, "restaurant"> & { restaurant: string })[] | undefined) ?? [];
-  if (data.nothing_matched === true) return [...alts.filter(fits), ...alts.filter((d) => !fits(d))].slice(0, 3);
+  if (data.nothing_matched === true) {
+    // Nothing safe under the limit at all: offer the cheapest safe dishes above it,
+    // each marked with how much it goes over, so going over is the user's choice.
+    const over = (data.over_limit_options as PickDish[] | undefined) ?? [];
+    if (!alts.length) return over.slice(0, 3);
+    return [...alts.filter(fits), ...alts.filter((d) => !fits(d))].slice(0, 3);
+  }
   const results = (data.results as { name: string; is_open?: boolean; top_dishes?: Omit<PickDish, "restaurant">[] }[] | undefined) ?? [];
   const picks: PickDish[] = [];
   // One dish from each of the top restaurants first, so the 3 picks are 3 real choices.
@@ -409,10 +415,18 @@ export function PickCards({ data, budget, disabled, onPick }: { data: Record<str
   const picks = picksFrom(data, budget);
   if (!picks.length) return null;
   const best = Math.min(...picks.map((p) => p.eta_minutes));
+  const over = picks.some((p) => p.over_limit_by);
+  const sameKind = (data.over_limit_options as { same_kind?: boolean }[] | undefined)?.[0]?.same_kind !== false;
   return (
     <div className="my-2">
       <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-muted">
-        {data.nothing_matched === true ? "Not on the menu here, but these fit you" : "Top picks for you"}
+        {over
+          ? sameKind
+            ? "Nothing safe fits your limit. The closest, if you go over"
+            : "Nothing like that is safe for you here. Safe picks, if you go over"
+          : data.nothing_matched === true
+            ? "Not on the menu here, but these fit you"
+            : "Top picks for you"}
       </p>
       <ul className="grid gap-2.5 sm:grid-cols-3">
         {picks.map((p, i) => (
@@ -420,7 +434,13 @@ export function PickCards({ data, budget, disabled, onPick }: { data: Record<str
             <button
               type="button"
               disabled={disabled}
-              onClick={() => onPick(`Add 1 ${p.name} from ${p.restaurant} and show me the order preview`)}
+              onClick={() =>
+                onPick(
+                  p.over_limit_by
+                    ? `Add 1 ${p.name} from ${p.restaurant}. I'm okay to go over my limit by ₹${p.over_limit_by}. Show me the order preview`
+                    : `Add 1 ${p.name} from ${p.restaurant} and show me the order preview`,
+                )
+              }
               className="group flex h-full w-full flex-col gap-1.5 rounded-2xl border border-line bg-surface p-3.5 text-left shadow-card transition hover:-translate-y-0.5 hover:border-accent hover:shadow-lift focus-visible:border-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent-soft disabled:pointer-events-none disabled:opacity-60"
             >
               <span className="flex items-start gap-2">
@@ -437,12 +457,15 @@ export function PickCards({ data, budget, disabled, onPick }: { data: Record<str
                 <span className="rounded-md bg-ok-soft px-1.5 py-0.5 font-semibold text-ok-ink">★ {p.rating}</span>
                 <span className="rounded-md bg-chip px-1.5 py-0.5">{p.eta_minutes} min</span>
                 <span className="rounded-md bg-chip px-1.5 py-0.5">{SPICE[p.spice_level] ?? "Spicy"}</span>
-                {i === 0 && <span className="rounded-md bg-accent-soft px-1.5 py-0.5 font-semibold text-accent-ink">Top rated</span>}
-                {i !== 0 && p.eta_minutes === best && <span className="rounded-md bg-accent-soft px-1.5 py-0.5 font-semibold text-accent-ink">Fastest</span>}
+                {p.over_limit_by ? (
+                  <span className="rounded-md bg-warn-soft px-1.5 py-0.5 font-semibold text-warn-ink">₹{p.over_limit_by} over your limit</span>
+                ) : null}
+                {!over && i === 0 && <span className="rounded-md bg-accent-soft px-1.5 py-0.5 font-semibold text-accent-ink">Top rated</span>}
+                {!over && i !== 0 && p.eta_minutes === best && <span className="rounded-md bg-accent-soft px-1.5 py-0.5 font-semibold text-accent-ink">Fastest</span>}
               </span>
               <span className="mt-auto flex items-center justify-between pt-1">
                 <span className="font-display text-lg font-bold">₹{p.price}</span>
-                <span className="rounded-full bg-accent px-3 py-1 text-[12.5px] font-bold text-white transition group-hover:scale-105">Add</span>
+                <span className="rounded-full bg-accent px-3 py-1 text-[12.5px] font-bold text-white transition group-hover:scale-105">{p.over_limit_by ? "Add anyway" : "Add"}</span>
               </span>
             </button>
           </li>
