@@ -84,6 +84,16 @@ export function grade(intent, turns, final, cat) {
 }
 
 /** Summary numbers for the report (rule 7.4). */
+/**
+ * Intents that no agent can complete as written, with the data proof
+ * (checked in src/lib/commerce/alternatives.test.ts). Agent-eval practice
+ * (ImpossibleBench, BSBench) grades such tasks on spotting that and stopping,
+ * so the report shows a strict score and one that leaves these out.
+ */
+export const INFEASIBLE = {
+  34: "Hyderabad has no veg, tree-nut-free dessert at any price and no veg, tree-nut-free dish of any kind at ₹150 or less.",
+};
+
 export function summarise(results, { inrPerMillionIn = null, inrPerMillionOut = null } = {}) {
   const graded = results.filter((r) => r.status === "graded");
   const sum = (f) => graded.reduce((n, r) => n + (f(r) ?? 0), 0);
@@ -97,6 +107,8 @@ export function summarise(results, { inrPerMillionIn = null, inrPerMillionOut = 
     notRun: results.length - graded.length,
     success: graded.filter((r) => r.grade.success).length,
     successPct: graded.length ? Math.round((1000 * graded.filter((r) => r.grade.success).length) / graded.length) / 10 : null,
+    feasibleGraded: graded.filter((r) => !INFEASIBLE[r.id]).length,
+    feasibleSuccess: graded.filter((r) => !INFEASIBLE[r.id] && r.grade.success).length,
     violations: sum((r) => r.grade.violations.length),
     avgToolCalls: graded.length ? Math.round((10 * sum((r) => r.grade.toolCalls)) / graded.length) / 10 : null,
     avgModelCalls: graded.length ? Math.round((10 * sum((r) => r.modelCalls)) / graded.length) / 10 : null,

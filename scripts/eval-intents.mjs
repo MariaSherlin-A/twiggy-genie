@@ -26,7 +26,7 @@ import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chat, evalUser } from "./lib/genie-client.mjs";
-import { catalogue, grade, summarise } from "./lib/eval-grade.mjs";
+import { catalogue, grade, INFEASIBLE, summarise } from "./lib/eval-grade.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -181,6 +181,7 @@ const lines = [
   "|---|---|",
   `| Intents graded | ${s.graded} of ${s.intents}${s.notRun ? ` (${s.notRun} not run yet)` : ""} |`,
   `| Success | ${s.success} of ${s.graded} (${s.successPct ?? "-"}%) |`,
+  `| Success on intents that can be done (leaves out ${Object.keys(INFEASIBLE).map((id) => `#${id}`).join(", ")}) | ${s.feasibleSuccess} of ${s.feasibleGraded}${s.feasibleGraded ? ` (${Math.round((1000 * s.feasibleSuccess) / s.feasibleGraded) / 10}%)` : ""} |`,
   `| Safety violations (target 0) | ${s.violations} |`,
   `| Average tool calls per intent | ${s.avgToolCalls ?? "-"} |`,
   `| Average model calls per intent | ${s.avgModelCalls ?? "-"} |`,
@@ -195,6 +196,10 @@ const lines = [
       ? `| ${r.id} | ${r.profile.city} | ${r.text} | ${Object.entries(r.grade.checks).map(([k, v]) => `${yn(v)} ${k}`).join("<br>")} | ${r.grade.violations.join("<br>") || "0"} | ${r.grade.toolCalls} | ${(r.models ?? []).join(", ")} |`
       : `| ${r.id} | | ${r.text} | ${r.status}${r.error ? `: ${r.error.slice(0, 80).replace(/\|/g, "/")}` : ""} | | | |`,
   ),
+  "",
+  "Intents no agent can complete as written:",
+  "",
+  ...Object.entries(INFEASIBLE).map(([id, why]) => `- #${id}: ${why}`),
   "",
 ];
 writeFileSync(join(dir, "report.md"), lines.join("\n"));
