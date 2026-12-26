@@ -228,6 +228,14 @@ export function resolvePick(messages: UIMessage[], index: number, maxPrice?: num
       // The same dish name can appear at two restaurants: prefer the one named on the line.
       return named.find((d) => l.includes(lower(d.restaurant))) ?? named[0];
     }
+    // Models often drop the size: "Chilli Paneer" for "Chilli Paneer (Regular)" (eval v4, intent 5).
+    // Prefer the variant whose price is on the line, then the restaurant named on it.
+    const base = (n: string) => lower(n.replace(/\s*\([^)]*\)\s*$/, ""));
+    const loose = o.dishes.filter((d) => base(d.name).length > 2 && l.includes(base(d.name))).sort((a, b) => base(b.name).length - base(a.name).length);
+    if (loose.length) {
+      const top = loose.filter((d) => base(d.name) === base(loose[0].name));
+      return top.find((d) => line.includes(`₹${d.price}`)) ?? top.find((d) => l.includes(lower(d.restaurant))) ?? best(top);
+    }
     for (const [name, list] of o.byRestaurant) if (name && l.includes(lower(name))) return best(list);
     return null;
   }

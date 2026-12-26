@@ -49,6 +49,24 @@ describe("resolvePick", () => {
     expect(resolvePick([user("x"), assistant("Nothing matched.", [alt])], 1)?.dish_id).toBe("A1");
   });
 
+  it("matches a dish named without its size, preferring the price on the line (eval v4, intent 5)", () => {
+    const alt = {
+      name: "search_restaurants",
+      data: {
+        nothing_matched: true,
+        results: [],
+        alternatives: [
+          { ...dish("A2", "Chilli Paneer (Combo)", 184), restaurant: "Dosa Point 35" },
+          { ...dish("A1", "Chilli Paneer (Regular)", 341), restaurant: "Dosa Point 35" },
+          { ...dish("A3", "Paneer Butter Masala", 228), restaurant: "Tadka 9" },
+        ],
+      },
+    };
+    const m = [user("order 10 paneer biryanis"), assistant("No paneer biryani here. Safe alternatives:\n1. Chilli Paneer (₹341, 26 mins)\n2. Paneer Butter Masala (₹228)", [alt])];
+    expect(resolvePick(m, 1)?.dish_id).toBe("A1");
+    expect(resolvePick(m, 2)?.dish_id).toBe("A3");
+  });
+
   it("returns null when nothing was offered", () => {
     expect(resolvePick([user("x"), assistant("Hi! What would you like?")], 1)).toBeNull();
   });
