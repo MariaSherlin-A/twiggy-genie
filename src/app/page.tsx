@@ -2,6 +2,8 @@
 // and the two ways in (chat here, or connect your own AI assistant).
 import Link from "next/link";
 import { Backdrop, Wordmark } from "@/components/brand";
+import { ExplainPanel } from "@/components/explain-panel";
+import { ReplayTour } from "@/components/replay-tour";
 
 // From the full 40-intent eval run and the test suite (README, "Report card").
 const proof = [
@@ -86,11 +88,15 @@ export default function Home() {
                   <path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </Link>
-              <Link href="/connect" className="btn-ghost flex min-h-12 items-center rounded-full px-6 text-[15px] font-semibold">
-                Connect your AI assistant
-              </Link>
+              <ReplayTour />
             </div>
-            <p className="mt-4 text-sm text-muted">One click with a demo person. No sign-up needed.</p>
+            <p className="mt-4 text-sm text-muted">
+              One click with a demo person. No sign-up needed. Or{" "}
+              <Link href="/connect" className="inline-block py-2 font-semibold text-accent-ink underline-offset-2 hover:underline">
+                connect your own AI assistant
+              </Link>
+              .
+            </p>
           </div>
 
           {/* A peek at a real exchange (static illustration of the chat). */}
@@ -105,7 +111,7 @@ export default function Home() {
               </div>
               <div className="mt-4 space-y-3 text-sm">
                 <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-plum px-4 py-2.5 text-white">something spicy under ₹300, quick</p>
-                <p className="w-fit rounded-full bg-ok-soft px-3 py-1 text-xs font-semibold text-ok-ink">🛡 Kept off your list: 19 dishes with peanut</p>
+                <p className="w-fit rounded-full bg-ok-soft px-3 py-1 text-xs font-semibold text-ok-ink">🛡 Kept off your list: 2 dishes with peanut</p>
                 <div className="space-y-2 rounded-2xl border border-line bg-raised p-3">
                   {[
                     ["Mysore Masala Dosa", "₹272", "24 min"],
@@ -188,6 +194,7 @@ export default function Home() {
             Try it now
           </Link>
         </section>
+        <ExplainPanel />
       </main>
 
       <footer className="mx-auto w-full max-w-6xl px-5 pb-8 text-sm text-muted md:px-8">
