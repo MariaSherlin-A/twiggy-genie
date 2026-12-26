@@ -69,4 +69,13 @@ describe("finishTurn", () => {
     const res = await run([...text("Which one?"), { type: "finish" }], undefined, pick);
     expect(res.some((c) => c.toolCallId === "genie-auto-preview")).toBe(false);
   });
+
+  it("lists the cheapest safe dishes over the limit when nothing fits under it, and adds none", async () => {
+    const over_limit_options = [{ id: "D5", name: "Idli Sambar", restaurant: "Dosa Hub 3", price: 180, over_limit_by: 30, same_kind: false }];
+    const res = await run([...tool("s", "search_restaurants", { nothing_matched: true, alternatives: [], over_limit_options, hint: "Nothing safe for this user costs ₹150 or less in Hyderabad." }), ...text("Sorry, no desserts fit."), { type: "finish" }]);
+    expect(said(res)).toContain("at any price");
+    expect(said(res)).toContain("1. **Idli Sambar** from Dosa Hub 3 · ₹180 (₹30 over)");
+    expect(said(res)).toContain("more than ₹150");
+    expect(res.some((c) => c.toolCallId === "genie-auto-preview")).toBe(false);
+  });
 });

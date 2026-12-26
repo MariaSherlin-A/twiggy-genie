@@ -11,7 +11,7 @@
 // the finish chunk, which carries the reply's metadata.
 
 type Chunk = { type: string; [k: string]: unknown };
-type Alt = { id: string; name: string; restaurant: string; price: number; eta_minutes?: number };
+type Alt = { id: string; name: string; restaurant: string; price: number; eta_minutes?: number; over_limit_by?: number; same_kind?: boolean };
 
 const CART_CHANGERS = new Set(["add_to_cart", "update_cart_item"]);
 
@@ -45,6 +45,13 @@ export function alternativesText(alts: Alt[]): string {
  * and quantity). If the turn ends with the cart unchanged, the server adds it
  * itself (the add goes through the same rules) and then previews.
  */
+/** Nothing fits under the user's price limit: the cheapest safe dishes above it, clearly marked. */
+export function overLimitText(opts: Alt[], limit: number | null): string {
+  const lines = opts.slice(0, 3).map((a, i) => `${i + 1}. **${a.name}** from ${a.restaurant} · ₹${a.price}${typeof a.over_limit_by === "number" ? ` (₹${a.over_limit_by} over)` : ""}`);
+  const lead = opts[0]?.same_kind === false ? "Nothing of that kind is safe for you here at any price. The cheapest safe dishes of any kind" : "The cheapest safe options of that kind";
+  return `${lead} cost more than ${limit ? `₹${limit}` : "your limit"}:\n${lines.join("\n")}\nI won't add one unless you tell me to go over the limit.`;
+}
+
 export function finishTurn<C extends Chunk>(
   stream: ReadableStream<C>,
   preview: () => Promise<unknown>,
@@ -54,6 +61,8 @@ export function finishTurn<C extends Chunk>(
   let cartPending = false;
   let changedCart = false;
   let alternatives: Alt[] = [];
+  let overLimit: Alt[] = [];
+  let limitAsked: number | null = null;
   let said = "";
   return stream.pipeThrough(
     new TransformStream<C, C>({
@@ -66,7 +75,11 @@ export function finishTurn<C extends Chunk>(
           if (name && r.ok) {
             if (CART_CHANGERS.has(name)) cartPending = changedCart = true;
             if (name === "preview_order" || name === "clear_cart") cartPending = false;
-            if (name === "search_restaurants" && r.data.nothing_matched === true) alternatives = (r.data.alternatives as Alt[] | undefined) ?? [];
+            if (name === "search_restaurants" && r.data.nothing_matched === true) {
+              alternatives = (r.data.alternatives as Alt[] | undefined) ?? [];
+              overLimit = (r.data.over_limit_options as Alt[] | undefined) ?? [];
+              limitAsked = typeof (r.data as { max_price?: unknown }).max_price === "number" ? Number((r.data as { max_price: number }).max_price) : limitFromHint(r.data.hint);
+            }
           }
         }
         if (chunk.type === "finish") {
@@ -99,6 +112,9 @@ export function finishTurn<C extends Chunk>(
           } else if (!changedCart && alternatives.length) {
             const s = said.toLowerCase();
             if (!alternatives.some((a) => s.includes(a.name.toLowerCase()))) extra.push(...textChunks("genie-alternatives", alternativesText(alternatives)));
+          } else if (!changedCart && overLimit.length) {
+            const s = said.toLowerCase();
+            if (!overLimit.some((a) => s.includes(a.name.toLowerCase()))) extra.push(...textChunks("genie-over-limit", overLimitText(overLimit, limitAsked)));
           }
           for (const c of extra) ctl.enqueue(c as C);
         }
@@ -107,3 +123,8 @@ export function finishTurn<C extends Chunk>(
     }),
   );
 }
+
+const limitFromHint = (hint: unknown): number | null => {
+  const m = /costs ₹(\d+) or less/.exec(String(hint ?? ""));
+  return m ? Number(m[1]) : null;
+};

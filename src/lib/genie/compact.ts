@@ -44,6 +44,17 @@ function compactSearch(d: Record<string, unknown>) {
             restaurant_id: a.restaurant_id,
             restaurant: a.restaurant,
           })),
+          ...(Array.isArray(d.over_limit_options)
+            ? {
+                over_limit_options: (d.over_limit_options as (Dish & { restaurant_id?: string; restaurant?: string; over_limit_by?: number; same_kind?: boolean })[]).map((a) => ({
+                  ...dish(a),
+                  restaurant_id: a.restaurant_id,
+                  restaurant: a.restaurant,
+                  over_limit_by: a.over_limit_by,
+                  same_kind: a.same_kind,
+                })),
+              }
+            : {}),
         }
       : {}),
     hidden_unsafe_dishes: (d.safety as { hidden_unsafe_dishes?: number } | undefined)?.hidden_unsafe_dishes ?? 0,
