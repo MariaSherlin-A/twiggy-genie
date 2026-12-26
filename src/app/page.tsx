@@ -141,7 +141,7 @@ export default function Home() {
           </ul>
           <p className="text-[13px] text-muted">
             Measured, not claimed: every dataset intent is run end to end and graded by code.{" "}
-            <a href="https://github.com/MariaSherlin-A/twiggy-genie#report-card-evals" className="font-semibold text-accent-ink underline-offset-2 hover:underline">
+            <a href="https://github.com/MariaSherlin-A/twiggy-genie#report-card-evals" className="inline-block py-2 font-semibold text-accent-ink underline-offset-2 hover:underline">
               See the report card
             </a>
           </p>
