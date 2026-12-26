@@ -27,3 +27,7 @@ jobs:
         run: npm run smoke -- "$APP_URL"
       - name: MCP smoke
         run: npm run smoke:mcp -- "$APP_URL"
+      - name: Try to break it (38 attacks, as on /proof)
+        run: PROOF_URL="$APP_URL" npx vitest run src/lib/proof
+      - name: Order edge cases
+        run: node scripts/qa-orders.mjs "$APP_URL"
