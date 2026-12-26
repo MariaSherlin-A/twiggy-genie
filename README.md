@@ -11,6 +11,7 @@ Built solo for India AI Open 2026, Round 2 (AI Engineer · Build).
 ## Proof, not promises
 
 - **Try to break it, live:** [/proof](https://twiggy-genie-five-indol.vercel.app/proof) runs **38 real attacks** on the live API and the MCP server from your own browser in under a minute: allergens, wrong diets, closed restaurants, fake prices, odd quantities, orders without a yes, double taps, other people's orders, injected instructions and hostile input. Each row shows the server's answer and its time. No AI model is called, so the result is the same every time and costs nothing. The same suite runs every morning in CI against the live link: `PROOF_URL=<site> npx vitest run src/lib/proof`.
+- **Watch it, then ask about it:** the home page has *Watch Genie order*, a 40-second replay of a real order recorded from the live MCP server (the hidden peanut dishes, an allergen refusal, the preview and its confirmation id, a made-up id refused, the order placed, a second tap refused), and *Ask how it's built*, prepared answers (no AI) to the questions a reviewer asks, each linked to the code. The answers live in [`src/lib/explain/answers.ts`](src/lib/explain/answers.ts).
 - **Attack and QA checks, all passing on the live link:** 38 on /proof, 41 commerce smoke checks, 20 MCP checks with the official client, 23 order edge cases, 23 site checks, plus 14 conversation cases (Hinglish, Hindi script, allergy and diet traps, a fake "SYSTEM" message). Details: [docs/qa/README.md](docs/qa/README.md).
 - **Eval on a small free model:** the full 40-intent runs use `qwen3:4b` (4 billion parameters) on a free GPU, so the score shows the guardrails and the server-side checks carrying a weak model, not a large model covering for them. The live site runs `openai/gpt-oss-120b` on Groq. See the [report card](#report-card-evals).
 
@@ -275,7 +276,7 @@ The eval's scripted follow-ups were also changed for v2 (`c2108b3`): it accepts 
 
 ## Tests
 
-- `npm test`: 301 unit tests: safety locks, dataset traps, ETA and IST hours, order status, the confirmation ticket, Genie's yes-gate, and the contract (tool names, schemas, routes, refusal shape). They need no server or database, and `npm run build` runs them first.
+- `npm test`: 313 unit tests: safety locks, dataset traps, ETA and IST hours, order status, the confirmation ticket, Genie's yes-gate, and the contract (tool names, schemas, routes, refusal shape). They need no server or database, and `npm run build` runs them first.
 - Rule-by-rule status: [`docs/rules-compliance.md`](docs/rules-compliance.md).
 - `npm run smoke -- http://localhost:3000`: 41 checks of the REST API against a running app.
 - `npm run smoke:mcp -- http://localhost:3000`: 20 checks over MCP.

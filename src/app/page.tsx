@@ -10,7 +10,7 @@ const proof = [
   { value: "0", label: "safety violations across all 40 dataset intents" },
   { value: "39/40", label: "intents passed end to end, graded by code, on a small free 4B model (40/40 counting the one impossible request)" },
   { value: "3,000", label: "real dishes, each checked against your diet and allergies before you see it" },
-  { value: "301", label: "automated tests on every change, plus 38 live attacks on /proof" },
+  { value: "313", label: "automated tests on every change, plus 38 live attacks on /proof" },
 ];
 
 const features = [

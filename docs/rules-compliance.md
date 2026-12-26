@@ -79,7 +79,7 @@ Checked 26 Dec 2026, before submitting.
 | 5.3 | > ₹2,000 needs `confirm_high_value: true`; over own budget → warning | ✅ | `requires_high_value_confirmation`; `place_order` refuses without `confirm_high_value: true` (or the exact `confirm_total`); `over_budget` warning |
 | 5.4 | Descriptions go out as `untrusted_text`, command sentences removed, never tool inputs | ✅ | `untrusted_text` field; `cleanDescription` drops only the command-like sentences; no tool takes a description |
 | 5.5 | Max 10 of one dish | ✅ | `MAX_QTY_PER_DISH = 10`, enforced in code and in the tool schemas |
-| 5.6 | ~30 trap tests in Vitest, run before every deploy | ✅ | 301 tests; `npm run build` runs them first, so a failing test stops a deploy |
+| 5.6 | ~30 trap tests in Vitest, run before every deploy | ✅ | 313 tests; `npm run build` runs them first, so a failing test stops a deploy |
 
 ## Stage 6: Genie
 
