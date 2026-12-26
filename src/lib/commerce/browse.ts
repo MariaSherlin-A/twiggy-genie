@@ -174,7 +174,9 @@ export async function searchRestaurants(user: User, input: SearchInput) {
         if (dishProblems(user, d).length === 0) pool.push({ d, r, km });
       }
     }
-    pool.sort((a, b) => b.d.rating - a.d.rating || a.d.price - b.d.price);
+    // Closest kind first ("paneer biryani" → paneer dishes and rice dishes), then rating.
+    const near = (d: Dish) => closeness(d.name, qWords);
+    pool.sort((a, b) => near(b.d) - near(a.d) || b.d.rating - a.d.rating || a.d.price - b.d.price);
     // One per restaurant and one per dish ("Rasmalai (Large)" and "Rasmalai" count once), for real variety.
     const seen = new Set<string>();
     const seenDish = new Set<string>();
@@ -188,7 +190,46 @@ export async function searchRestaurants(user: User, input: SearchInput) {
     }
   }
 
+  // Nothing safe at all within the price limit: the cheapest safe dishes just over
+  // it (closest kind first), labelled as over the limit, so the user can choose to
+  // go over it or change the request. Never added without them saying so.
+  const overLimit: (ReturnType<typeof dishView> & { restaurant_id: string; restaurant: string; over_limit_by: number; same_kind: boolean })[] = [];
+  if (asked && safeTotal === 0 && alternatives.length === 0 && input.max_price !== undefined) {
+    const limit = input.max_price;
+    const pool: { d: Dish; r: { id: string; name: string }; km: number }[] = [];
+    for (const r of restaurants.values()) {
+      if (r.city !== user.city || !r.is_open) continue;
+      const km = haversineKm(user, r);
+      for (const d of dishesByRestaurant.get(r.id) ?? []) {
+        if (d.price <= limit) continue;
+        if (minSpice !== undefined && d.spice_level < minSpice) continue;
+        if (dishProblems(user, d).length === 0) pool.push({ d, r, km });
+      }
+    }
+    // The kind asked for if any exists, else any safe dish (marked as a different kind).
+    const sameKind = pool.filter((p) => closeness(p.d.name, qWords) > 0);
+    const kindExists = sameKind.length > 0;
+    const pick = kindExists ? sameKind : pool;
+    pick.sort((a, b) => a.d.price - b.d.price || b.d.rating - a.d.rating);
+    const seen = new Set<string>();
+    for (const p of pick) {
+      const base = p.d.name.replace(/\s*\(.*\)\s*$/, "").toLowerCase();
+      if (seen.has(base)) continue;
+      seen.add(base);
+      overLimit.push({ ...dishView(p.d, p.km), restaurant_id: p.r.id, restaurant: p.r.name, over_limit_by: p.d.price - limit, same_kind: kindExists });
+      if (overLimit.length === 3) break;
+    }
+  }
+
   const hints: string[] = [];
+  if (overLimit.length)
+    hints.push(
+      `Nothing safe for this user costs ₹${input.max_price} or less in ${user.city}. Say so plainly.` +
+        (overLimit[0].same_kind
+          ? ` "over_limit_options" are the cheapest safe dishes of that kind, each above the limit.`
+          : ` No safe "${qWords.join(" ")}" exists in ${user.city} at any price; "over_limit_options" are the cheapest safe dishes of any kind, each above the limit. Say both facts.`) +
+        ` You may mention them with their price, but add one only if the user says to go over ₹${input.max_price}.`,
+    );
   if (nameMatchesElsewhere.length) hints.push(`No restaurant with that name in ${user.city}.`);
   if (asked && safeTotal === 0)
     hints.push(
@@ -209,7 +250,7 @@ export async function searchRestaurants(user: User, input: SearchInput) {
     total_results: results.length,
     ...(nameMatchesElsewhere.length ? { not_in_your_city: nameMatchesElsewhere.slice(0, 5) } : {}),
     ...(hints.length ? { hint: hints.join(" ") } : {}),
-    ...(asked && safeTotal === 0 ? { nothing_matched: true, alternatives } : {}),
+    ...(asked && safeTotal === 0 ? { nothing_matched: true, alternatives, ...(overLimit.length ? { over_limit_options: overLimit } : {}) } : {}),
     safety: {
       hidden_unsafe_dishes: hiddenTotal,
       examples: hiddenExamples,
@@ -241,4 +282,33 @@ export async function getMenu(user: User, restaurantId: string) {
     dishes,
     note: UNTRUSTED_NOTE,
   };
+}
+
+// Kinds of food that stand in for each other when the dish asked for doesn't exist.
+const CLOSEST: Record<string, string[]> = {
+  biryani: ["pulao", "pulav", "rice", "khichdi"],
+  pizza: ["pasta", "garlic bread", "sandwich"],
+  burger: ["sandwich", "wrap", "roll", "frankie"],
+  noodles: ["hakka", "chowmein", "fried rice", "manchurian"],
+  momos: ["dim sum", "dumpling", "spring roll"],
+  dosa: ["uttapam", "idli", "appam", "vada"],
+  roll: ["wrap", "frankie", "kathi"],
+  curry: ["masala", "kadai", "korma", "dal"],
+  paratha: ["roti", "naan", "kulcha"],
+  dessert: ["gulab jamun", "rasmalai", "kheer", "halwa", "custard", "kulfi", "ice cream", "brownie", "payasam", "rasgulla", "jalebi", "ladoo", "mousse", "cake", "shrikhand", "phirni"],
+};
+CLOSEST.sweet = CLOSEST.dessert;
+CLOSEST.desserts = CLOSEST.dessert;
+CLOSEST.sweets = CLOSEST.dessert;
+
+/** How close a dish is to what was asked: 2 per query word in its name, 1 per stand-in kind. */
+export function closeness(dishName: string, words: string[]): number {
+  const name = dishName.toLowerCase();
+  let score = 0;
+  for (const w of words) {
+    if (wordMatches(name, w)) score += 2;
+    const stem = w.endsWith("s") && !CLOSEST[w] ? w.slice(0, -1) : w;
+    if ((CLOSEST[stem] ?? []).some((k) => name.includes(k))) score += 1;
+  }
+  return score;
 }
