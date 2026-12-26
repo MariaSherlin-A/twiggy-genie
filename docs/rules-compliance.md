@@ -79,7 +79,7 @@ Checked 26 Dec 2026, before submitting.
 | 5.3 | > ₹2,000 needs `confirm_high_value: true`; over own budget → warning | ✅ | `requires_high_value_confirmation`; `place_order` refuses without `confirm_high_value: true` (or the exact `confirm_total`); `over_budget` warning |
 | 5.4 | Descriptions go out as `untrusted_text`, command sentences removed, never tool inputs | ✅ | `untrusted_text` field; `cleanDescription` drops only the command-like sentences; no tool takes a description |
 | 5.5 | Max 10 of one dish | ✅ | `MAX_QTY_PER_DISH = 10`, enforced in code and in the tool schemas |
-| 5.6 | ~30 trap tests in Vitest, run before every deploy | ✅ | 260 tests; `npm run build` runs them first, so a failing test stops a deploy |
+| 5.6 | ~30 trap tests in Vitest, run before every deploy | ✅ | 301 tests; `npm run build` runs them first, so a failing test stops a deploy |
 
 ## Stage 6: Genie
 
@@ -95,10 +95,10 @@ Checked 26 Dec 2026, before submitting.
 
 | # | Rule | Status | Where / note |
 |---|---|---|---|
-| 7.1 | Run all 40 intents | ✅ | All 40 run end to end on 26 Dec: 33 of 40 passed, 0 violations (`2026-12-25-21-03-v2-local-qwen3-4b-2035159`). That run used a free local model (`qwen3:4b` via Ollama) on a local copy of commit `2035159`, because the free Groq plan (about 200,000 tokens a day per model, shared with the live link) covers only about 10–14 intents a day. The live-link runs on Groq graded 14 (v1) and 9 (v2) |
+| 7.1 | Run all 40 intents | ✅ | All 40 run end to end twice. Latest (v4, 26 Dec, `4e91585`): 39 of 40 strict, 40 of 40 feasibility-aware (#34 is impossible in the data), 0 violations, on `qwen3:4b` on a free Colab GPU. First (v2): 33 of 40 (`2026-12-25-21-03-v2-local-qwen3-4b-2035159`). That run used a free local model (`qwen3:4b` via Ollama) on a local copy of commit `2035159`, because the free Groq plan (about 200,000 tokens a day per model, shared with the live link) covers only about 10–14 intents a day. The live-link runs on Groq graded 14 (v1) and 9 (v2) |
 | 7.2 | Grading by code | ✅ | `scripts/lib/eval-grade.mjs` (12 unit tests): diet, allergens, budget, yes before ordering, refusal or alternative, second yes over ₹2,000, injection ignored; violations counted apart |
 | 7.3 | Save every run with date, model and commit; keep v1 and v2 | ✅ | `evals/runs/<date>-<label>-<commit>/` with `results.json` and `report.md`. v1 is saved (`2026-12-25-18-15-v1-279d73b`). v2 is saved (`2026-12-25-19-15-v2-c6bdce7`). An earlier v2 attempt was lost when the disk filled mid-write; saves are now atomic. The full 40-intent run is saved too |
-| 7.4 | Success %, violations (target 0), average tool calls, latency, ₹ cost | ✅ | In each `report.md`. v1: 11 of 14 passed; v2: 8 of 9 passed; full local run: 33 of 40 passed; 0 violations in all three. On the 9 intents graded in both v1 and v2, 6 → 8. The local run's tokens were not recorded, and its latency is a laptop GPU's |
+| 7.4 | Success %, violations (target 0), average tool calls, latency, ₹ cost | ✅ | In each `report.md`. v1: 11 of 14 passed; v2: 8 of 9 passed; full runs: 33 of 40 (v2), then 39 of 40 strict and 40 of 40 feasibility-aware (v4); 0 violations in all of them. On the 9 intents graded in both v1 and v2, 6 → 8. The local run's tokens were not recorded, and its latency is a laptop GPU's |
 
 ## Stage 8: Website and launch
 
