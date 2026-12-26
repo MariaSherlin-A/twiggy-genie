@@ -8,6 +8,12 @@ Built solo for India AI Open 2026, Round 2 (AI Engineer · Build).
 
 **The product model** (who it is for, what award-winning food apps taught it, and how each part follows): [docs/product-model.md](docs/product-model.md)
 
+## Proof, not promises
+
+- **Try to break it, live:** [/proof](https://twiggy-genie-five-indol.vercel.app/proof) runs **38 real attacks** on the live API and the MCP server from your own browser in about 10 seconds: allergens, wrong diets, closed restaurants, fake prices, odd quantities, orders without a yes, double taps, other people's orders, injected instructions and hostile input. Each row shows the server's answer and its time. No AI model is called, so the result is the same every time and costs nothing. The same suite runs every morning in CI against the live link: `PROOF_URL=<site> npx vitest run src/lib/proof`.
+- **Attack and QA checks, all passing on the live link:** 38 on /proof, 41 commerce smoke checks, 20 MCP checks with the official client, 23 order edge cases, 23 site checks, plus 14 conversation cases (Hinglish, Hindi script, allergy and diet traps, a fake "SYSTEM" message). Details: [docs/qa/README.md](docs/qa/README.md).
+- **Eval on a small free model:** the full 40-intent runs use `qwen3:4b` (4 billion parameters) on a free GPU, so the score shows the guardrails and the server-side checks carrying a weak model, not a large model covering for them. The live site runs `openai/gpt-oss-120b` on Groq. See the [report card](#report-card-evals).
+
 ## Try it in 10 seconds
 
 1. Open [/login](https://twiggy-genie-five-indol.vercel.app/login) and click **Asha** (veg, peanut allergy, ₹300 budget, Bengaluru). You get your own fresh copy of her account.
@@ -30,10 +36,10 @@ To use Twiggy from Claude Desktop, Claude Code or Cursor instead, open [/connect
 | M1 Auth and profile | Done: email login, one-click demo people (fresh copy each), profile with diet, allergens, city, budget |
 | M2 Commerce API | Done (REST), 41-check smoke test |
 | M3 MCP server | Done. Full order proven through MCP Inspector ([transcript](docs/proof/inspector-order.md)); `/connect` page gives setup snippets. Claude Desktop screenshots: to do |
-| M4 Genie agent | Done: turn checklist in code, yes-gate, spending limit and second yes over ₹2,000 enforced in the route, model chain (Gemini if a key is set, then three Groq models; the live link runs on Groq) |
+| M4 Genie agent | Done: turn checklist in code, yes-gate, spending limit and second yes over ₹2,000 enforced in the route, model chain (Gemini if a key is set, then three Groq models; the live link runs on Groq, and a model that refuses for billing or key reasons is skipped for 6 hours instead of being retried on every call) |
 | M5 Guardrails in code | Done: diet table, allergens + keyword backup, injection cleaner, max 10 per dish, budget warning, ₹2,000 reconfirmation, single-use confirmation; shown to the user as a shield badge |
 | M6 Evals | Done: grader in code for all 40 dataset intents; a full 40-intent run: **33 of 40 passed, 0 safety violations** (local `qwen3:4b`); partial runs against the live link on the free Groq plan, v1 → v2. Runs are saved with date, model and commit ([report card](#report-card-evals)) |
-| G1 Streaming + tool trace | Done: streaming chat, a card per tool call, tap-to-order top-3 pick cards under each search, order preview card with a yes button, live cart and order panel, and a "hungry to ordered" time on each placed order |
+| G1 Streaming + tool trace | Done: streaming chat, a card per tool call, tap-to-order top-3 pick cards under each search (when nothing safe fits the limit, the closest ones marked "₹N over your limit" with an **Add anyway** button), one-tap "See a guardrail work" tries, order preview card with a yes button, live cart and order panel, and a "hungry to ordered" time on each placed order |
 | G2 Preference memory | Done: "your usual" from the user's own order history (re-checked against the profile now), in `get_profile`, Genie's prompt and the first suggestion chip; "my usual" / "same as last time" / "wahi wala order" reorders it |
 | G3 Live order tracking | Done: `GET /api/orders/:id/stream` (Server-Sent Events); the order card in the chat and the side panel update live |
 | Running in public | Done: rate limits and a daily AI cap, daily cleanup of test users, CI and a daily live smoke test |
