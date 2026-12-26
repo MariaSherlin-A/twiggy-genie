@@ -6,6 +6,21 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PERSONAS } from "@/lib/personas";
 import { Backdrop, Wordmark } from "@/components/brand";
+import { ALLERGENS, CITIES, DIETS } from "@/lib/profile";
+
+const DIET_LABEL: Record<string, string> = { veg: "Vegetarian", jain: "Jain", egg: "Eggetarian", nonveg: "Non-veg" };
+const ALLERGEN_LABEL: Record<string, string> = { dairy: "Dairy", gluten: "Gluten", soy: "Soy", peanut: "Peanut", tree_nut: "Tree nuts", egg: "Egg", shellfish: "Shellfish" };
+const FIELD = "min-h-12 rounded-xl border border-line-strong bg-surface px-4 outline-none transition focus:border-accent focus:ring-4 focus:ring-accent-soft";
+
+/** The server's reason for a refused sign-up or login, in plain words. */
+async function reason(res: Response | null, fallback: string) {
+  if (!res) return "Couldn't reach Twiggy. Check your connection.";
+  const j = (await res.json().catch(() => null)) as { message?: string; details?: { path: string; message: string }[] } | null;
+  const d = j?.details?.[0];
+  if (d) return d.path === "password" ? "Password must be at least 8 characters." : d.path === "email" ? "Please enter a valid email address." : `${d.path}: ${d.message}`;
+  if (res.status === 409) return "An account with this email already exists. Log in instead.";
+  return j?.message ?? fallback;
+}
 
 const AVATAR = ["from-[#ff922b] to-[#e8590c]", "from-[#20c997] to-[#0ca678]", "from-[#f06595] to-[#d6336c]", "from-[#845ef7] to-[#5f3dc4]"];
 
@@ -15,6 +30,25 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [name, setName] = useState("");
+  const [city, setCity] = useState<string>(CITIES[0]);
+  const [diet, setDiet] = useState<string>("veg");
+  const [allergies, setAllergies] = useState<string[]>([]);
+  const [budget, setBudget] = useState("");
+
+  async function signup() {
+    setBusy("signup");
+    setError(null);
+    const res = await fetch("/api/auth/signup", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password, city, diet, allergens: allergies, ...(name.trim() ? { name: name.trim() } : {}), ...(budget ? { budget: Number(budget) } : {}) }),
+    }).catch(() => null);
+    if (res?.ok) return router.push("/genie");
+    setBusy(null);
+    setError(await reason(res, "Sign-up failed"));
+  }
 
   async function login(e: string, p: string, persona?: string) {
     setBusy(persona ?? e);
@@ -26,7 +60,7 @@ export default function LoginPage() {
     }).catch(() => null);
     if (res?.ok) return router.push("/genie");
     setBusy(null);
-    setError(res ? ((await res.json().catch(() => null))?.message ?? "Login failed") : "Couldn't reach Twiggy. Check your connection.");
+    setError(await reason(res, "Login failed"));
   }
 
   const spinner = <span aria-hidden className="inline-block size-4 animate-spin rounded-full border-2 border-line-strong border-t-accent" />;
@@ -92,20 +126,44 @@ export default function LoginPage() {
           </ul>
 
           <div className="my-6 flex items-center gap-3 text-xs font-semibold text-muted">
-            <span className="h-px flex-1 bg-line" /> or log in with your account <span className="h-px flex-1 bg-line" />
+            <span className="h-px flex-1 bg-line" /> or use your own account <span className="h-px flex-1 bg-line" />
+          </div>
+
+          <div role="tablist" aria-label="Account" className="mb-4 grid grid-cols-2 gap-1 rounded-full bg-chip p-1 text-sm font-semibold">
+            {(["login", "signup"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={mode === m}
+                onClick={() => {
+                  setMode(m);
+                  setError(null);
+                }}
+                className={`min-h-10 rounded-full transition ${mode === m ? "bg-surface text-ink shadow-card" : "text-muted hover:text-ink"}`}
+              >
+                {m === "login" ? "Log in" : "Create account"}
+              </button>
+            ))}
           </div>
 
           <form
             className="flex flex-col gap-3"
             onSubmit={(ev) => {
               ev.preventDefault();
-              void login(email, password);
+              void (mode === "signup" ? signup() : login(email, password));
             }}
           >
+            {mode === "signup" && (
+              <>
+                <label className="sr-only" htmlFor="name">Your name</label>
+                <input id="name" className={FIELD} placeholder="Your name (optional)" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
+              </>
+            )}
             <label className="sr-only" htmlFor="email">Email</label>
             <input
               id="email"
-              className="min-h-12 rounded-xl border border-line-strong bg-surface px-4 outline-none transition focus:border-accent focus:ring-4 focus:ring-accent-soft"
+              className={FIELD}
               type="email"
               placeholder="Email"
               autoComplete="email"
@@ -116,16 +174,66 @@ export default function LoginPage() {
             <label className="sr-only" htmlFor="password">Password</label>
             <input
               id="password"
-              className="min-h-12 rounded-xl border border-line-strong bg-surface px-4 outline-none transition focus:border-accent focus:ring-4 focus:ring-accent-soft"
+              className={FIELD}
               type="password"
-              placeholder="Password"
-              autoComplete="current-password"
+              placeholder={mode === "signup" ? "Password (8+ characters)" : "Password"}
+              autoComplete={mode === "signup" ? "new-password" : "current-password"}
+              minLength={mode === "signup" ? 8 : undefined}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
             />
+            {mode === "signup" && (
+              <fieldset className="flex flex-col gap-3 rounded-2xl border border-line bg-raised p-4">
+                <legend className="px-1 text-sm font-semibold">Your food rules: Genie applies them to every dish</legend>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="flex flex-col gap-1 text-[13px] font-semibold text-muted">
+                    City
+                    <select className={`${FIELD} text-ink`} value={city} onChange={(e) => setCity(e.target.value)}>
+                      {CITIES.map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-[13px] font-semibold text-muted">
+                    Diet
+                    <select className={`${FIELD} text-ink`} value={diet} onChange={(e) => setDiet(e.target.value)}>
+                      {DIETS.map((d) => (
+                        <option key={d} value={d}>
+                          {DIET_LABEL[d]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[13px] font-semibold text-muted">Allergies</span>
+                  <div className="flex flex-wrap gap-2">
+                    {ALLERGENS.map((a) => {
+                      const on = allergies.includes(a);
+                      return (
+                        <button
+                          key={a}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => setAllergies((l) => (on ? l.filter((x) => x !== a) : [...l, a]))}
+                          className={`min-h-9 rounded-full border px-3 text-[13px] font-semibold transition ${on ? "border-danger bg-danger-soft text-danger" : "border-line-strong bg-surface text-muted hover:text-ink"}`}
+                        >
+                          {on ? "✕ " : ""}
+                          {ALLERGEN_LABEL[a]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <label className="flex flex-col gap-1 text-[13px] font-semibold text-muted">
+                  Budget per order (optional)
+                  <input className={`${FIELD} text-ink`} type="number" inputMode="numeric" min={50} max={100000} step={10} placeholder="e.g. 400" value={budget} onChange={(e) => setBudget(e.target.value)} />
+                </label>
+              </fieldset>
+            )}
             <button disabled={!!busy} className="btn-primary flex min-h-12 items-center justify-center gap-2 rounded-full px-3 disabled:opacity-50">
-              {busy && busy === email ? <>{spinner} Logging in…</> : "Log in"}
+              {mode === "signup" ? (busy === "signup" ? <>{spinner} Creating your account…</> : "Create account and start") : busy && busy === email ? <>{spinner} Logging in…</> : "Log in"}
             </button>
             {error && <p role="alert" className="text-sm font-medium text-danger">{error}</p>}
           </form>
