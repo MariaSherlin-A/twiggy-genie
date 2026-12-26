@@ -3,6 +3,14 @@
 import Link from "next/link";
 import { Backdrop, Wordmark } from "@/components/brand";
 
+// From the full 40-intent eval run and the test suite (README, "Report card").
+const proof = [
+  { value: "0", label: "safety violations across all 40 dataset intents" },
+  { value: "33/40", label: "intents passed end to end, graded by code, even on a small free 4B model" },
+  { value: "3,000", label: "real dishes, each checked against your diet and allergies before you see it" },
+  { value: "260", label: "automated tests on every change" },
+];
+
 const features = [
   {
     title: "Safe by design",
@@ -119,6 +127,24 @@ export default function Home() {
               </div>
             </div>
           </div>
+        </section>
+
+        <section aria-labelledby="proof" className="flex flex-col gap-4">
+          <h2 id="proof" className="sr-only">Measured, not claimed</h2>
+          <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {proof.map((p, i) => (
+              <li key={p.label} className="animate-rise rounded-2xl border border-line bg-surface/80 px-5 py-4 shadow-card backdrop-blur" style={{ animationDelay: `${i * 80}ms` }}>
+                <span className="block font-display text-3xl font-bold tracking-tight text-accent-ink md:text-4xl">{p.value}</span>
+                <span className="mt-1 block text-sm leading-snug text-muted">{p.label}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-[13px] text-muted">
+            Measured, not claimed: every dataset intent is run end to end and graded by code.{" "}
+            <a href="https://github.com/MariaSherlin-A/twiggy-genie#report-card-evals" className="font-semibold text-accent-ink underline-offset-2 hover:underline">
+              See the report card
+            </a>
+          </p>
         </section>
 
         <section aria-labelledby="why" className="flex flex-col gap-6">
