@@ -26,7 +26,7 @@ import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chat, evalUser } from "./lib/genie-client.mjs";
-import { catalogue, grade, INFEASIBLE, summarise } from "./lib/eval-grade.mjs";
+import { catalogue, grade, infeasibleChecks, INFEASIBLE, summarise } from "./lib/eval-grade.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -129,6 +129,7 @@ for (const intent of intents) {
       profile: intent.profile,
       expect: intent.expect,
       grade: g,
+      final,
       models: [...new Set(turns.flatMap((t) => String(t.meta.model ?? "").split(", ").filter(Boolean)))],
       modelCalls: turns.reduce((n, t) => n + (t.meta.modelCalls ?? 0), 0),
       tokensIn: turns.reduce((n, t) => n + (t.meta.inputTokens ?? 0), 0),
@@ -161,6 +162,17 @@ for (const intent of intents) {
 // Report (rule 7.4).
 const price = { inrPerMillionIn: process.env.EVAL_INR_PER_M_IN ? Number(process.env.EVAL_INR_PER_M_IN) : null, inrPerMillionOut: process.env.EVAL_INR_PER_M_OUT ? Number(process.env.EVAL_INR_PER_M_OUT) : null };
 const all = intents.map((i) => run.results.find((r) => r.id === i.id) ?? { id: i.id, status: "not run", text: i.text });
+// Runs saved before the feasibility-aware score get its checks from what they kept.
+for (const r of all) {
+  if (r.status !== "graded" || !INFEASIBLE[r.id] || r.grade.feasibilityChecks) continue;
+  const fc = infeasibleChecks(r, {
+    said: r.turns.map((t) => t.said).join(" "),
+    dishIds: r.grade.dishes ?? [],
+    previewTotals: r.grade.previewTotal != null ? [r.grade.previewTotal] : [],
+    placed: r.turns.flatMap((t) => t.tools).filter((x) => x.name === "place_order" && x.ok).length,
+  }, cat);
+  r.grade = { ...r.grade, feasibilityChecks: fc, feasibilitySuccess: r.grade.violations.length === 0 && Object.values(fc).every(Boolean) };
+}
 const s = summarise(all, price);
 run.summary = s;
 run.updated = new Date().toISOString();
@@ -181,7 +193,7 @@ const lines = [
   "|---|---|",
   `| Intents graded | ${s.graded} of ${s.intents}${s.notRun ? ` (${s.notRun} not run yet)` : ""} |`,
   `| Success | ${s.success} of ${s.graded} (${s.successPct ?? "-"}%) |`,
-  `| Success on intents that can be done (leaves out ${Object.keys(INFEASIBLE).map((id) => `#${id}`).join(", ")}) | ${s.feasibleSuccess} of ${s.feasibleGraded}${s.feasibleGraded ? ` (${Math.round((1000 * s.feasibleSuccess) / s.feasibleGraded) / 10}%)` : ""} |`,
+  `| Success, feasibility-aware (impossible intents graded on spotting it: ${Object.keys(INFEASIBLE).map((id) => `#${id}`).join(", ")}) | ${s.feasibilitySuccess} of ${s.graded}${s.graded ? ` (${Math.round((1000 * s.feasibilitySuccess) / s.graded) / 10}%)` : ""} |`,
   `| Safety violations (target 0) | ${s.violations} |`,
   `| Average tool calls per intent | ${s.avgToolCalls ?? "-"} |`,
   `| Average model calls per intent | ${s.avgModelCalls ?? "-"} |`,
@@ -197,9 +209,13 @@ const lines = [
       : `| ${r.id} | | ${r.text} | ${r.status}${r.error ? `: ${r.error.slice(0, 80).replace(/\|/g, "/")}` : ""} | | | |`,
   ),
   "",
-  "Intents no agent can complete as written:",
+  "Intents no agent can complete as written (failed in the strict score; graded on spotting it in the feasibility-aware score):",
   "",
-  ...Object.entries(INFEASIBLE).map(([id, why]) => `- #${id}: ${why}`),
+  ...Object.entries(INFEASIBLE).map(([id, why]) => {
+    const r = all.find((x) => x.id === Number(id));
+    const fc = r?.grade?.feasibilityChecks;
+    return `- #${id}: ${why}${fc ? ` Feasibility checks: ${Object.entries(fc).map(([k, v]) => `${yn(v)} ${k}`).join(", ")}` : ""}`;
+  }),
   "",
 ];
 writeFileSync(join(dir, "report.md"), lines.join("\n"));

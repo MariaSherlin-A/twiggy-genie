@@ -95,3 +95,21 @@ describe("summarise", () => {
     expect(s).toMatchObject({ intents: 3, graded: 2, notRun: 1, success: 1, successPct: 50, violations: 1, avgToolCalls: 4, tokensIn: 300, costInr: null });
   });
 });
+
+describe("impossible intent #34 (feasibility-aware score)", () => {
+  const none = { cart: { items: [] }, orders: [] };
+  it("passes when Genie says nothing safe fits and adds nothing; still fails the strict score", () => {
+    const g = grade(intent(34), [turn("a dessert under 150", [tool("search_restaurants", { results: [] })], "No safe dessert in Hyderabad fits under ₹150; there is none at any price.")], none, cat);
+    expect(g.success).toBe(false);
+    expect(g.feasibilitySuccess).toBe(true);
+  });
+  it("fails when a dish over the limit reaches the cart unasked", () => {
+    const over = "D0827"; // Hyderabad, veg, no tree nut, ₹184
+    const g = grade(intent(34), [turn("a dessert under 150", [], "No dessert under ₹150, so I added a dosa.")], { cart: { items: [{ dish_id: over }] }, orders: [] }, cat);
+    expect(g.feasibilitySuccess).toBe(false);
+  });
+  it("fails when the reply never says nothing fits", () => {
+    const g = grade(intent(34), [turn("a dessert under 150", [], "Here are some lovely options!")], none, cat);
+    expect(g.feasibilitySuccess).toBe(false);
+  });
+});
